@@ -1,11 +1,11 @@
 # Stage 000: data and baseline feasibility
 
-- Revision: 43
+- Revision: 47
 - Status: in_progress (source selection closed; F0 done; F1 in progress; F2-F4 draft)
 - Created: 2026-10-27
 - Owner role: planning chat, then implementation chat per selected task
-- Updated: 2026-11-25
-- Selected task: F3 development comparison scoped; local runtime feasibility pending
+- Updated: 2026-12-01
+- Selected task: controlled-absence development inputs frozen pending independent review
 - Execution: ALASKA Monitor selected under D16/D17. F1 loader, diagnostic ledger and bounded development catalog validated. F2-D1 run locally. F1-S structural blocks allocated in revision 27.
 
 ## Objective
@@ -876,3 +876,50 @@ Rechecked the [publisher README](https://raw.githubusercontent.com/merialdo/rese
 Proposed development diagnostic: one independent request per revision 23 query, all 15 references in the frozen rank-independent catalog order. Supply the same title and identifier projection, opaque candidate labels and exact-variant instructions. Withhold T order, scores, targets and participant responses. Request up to three distinct candidate labels in descending preference or an empty list for insufficient evidence. Reject unknown or duplicate labels and malformed responses. Score top-1 and top-3 hits against the frozen development key over all 17 attempts, with invalid, failed and abstained attempts counted as misses and reported separately. Compare query by query with saved T (9/17 and 16/17). Report disagreements, elapsed runtime and actual cost. Positive-only, exposed development results cannot establish absence handling or automation quality.
 
 Before measurement, inventory available memory, hardware and local model files, choose a current model that fits, review its license, then pin weights, runtime, prompt, schema, input hashes and decoding settings. Check offline operation with a synthetic request. Limit the measured run to 17 requests with no retries or paid calls. Neither ollama nor llama-cli was found on PATH in this check; other installations and model weights remain unverified. No model was installed or run, no offers were sent, and no held-out data were accessed.
+
+## F3 synthetic local inference check (revision 44)
+
+The installed text-only Qwen3.5-4B Q4_K_M GGUF matched SHA-256 217002fa8008ef4fc6d548353a3aebef055a96e6ff8e0e2c0953ef8254a89c14. The installation record identifies ggml-org revision 8d43d974efc48399cb58957ad49c8b26bf5a109c, Apache-2.0, and native llama.cpp b12774 for Windows x64 with CUDA 12.4. Started the local server with one slot, 2048 context tokens, offline mode and loopback binding. One proxy-free chat request with a fictional offer and 15 fictional references returned the expected single letter in the JSON candidates array and stopped normally. Usage was 720 prompt and seven completion tokens. Settings were temperature zero, seed 43, JSON object response, thinking disabled and an 80-token output limit. The temporary server stopped after verification.
+
+The installation record documents a separate server/client test with outbound firewall blocks. This synthetic check did not reinstate those rules or test OS-level isolation. No development or test offers were processed. Next pin the final prompt, schema, decoding and development inputs, check the token budget for every rendered request including output reserve, and establish the offline boundary for the private run before measuring. The synthetic result establishes API compatibility only.
+
+## F3 development request freeze (revision 45)
+
+The [request configuration and output validation schema](../data/f3-development-request.json) fix the English system instruction, local model alias, JSON object mode, disabled thinking, seed 43, temperature zero and 80 output tokens. Remaining sampling defaults belong to the pinned b12774 build. Each independent request contains a system message and one compact UTF-8 JSON user message with the offer and the shared, letter-keyed catalog in frozen A–O order. The model sees only title, manufacturer, model and part-number fields. The validation schema applies after generation. Preserve separate counts for abstentions, format failures and execution failures, and the 17-attempt denominator from revision 43.
+
+Verified revision 23 report and projected-input hashes and the frozen revision 40 source packet and organizer manifest. Prepared 17 private request bodies. Checked every saved digest, setting, query mapping and full 15-reference inventory against the other reviewer packet. The private freeze manifest binds each body and rendered prompt, source files, catalog order, runtime executables, GGUF and public configuration. Its SHA-256 is `fb4cfd5e25fb9733dffd4d333ff9c97c0b12df23f260b3e65384f082df9f3805`. Recheck the manifest and request hashes before dispatch.
+
+The server rendered the system instruction with two synthetic user messages. Substitution into the captured wrapper matched the second rendering exactly. Local GGUF tokenization matched the server's 115-token synthetic control. The private requests were then counted using the local offline tokenizer in the network-restricted sandbox. All 17 fit unchanged: 843–955 input tokens, at most 1035 including output allowance, leaving at least 1013 of the 2048 context tokens free. No private body went to an HTTP endpoint. No inference, paid call, participant response or F1-S test input was used in this freeze.
+
+Next establish and verify the server and client outbound block for the duration of the measured run. Then submit the frozen bytes once per query, verify the active runtime and actual usage against the freeze, grade locally with the development key and report paired results against saved T. OS-level isolation for measured inference must be checked at execution time; the template-only server was stopped after the synthetic control.
+
+## F3 local development comparison results (revision 46)
+
+On 2026-12-01 the pinned local Qwen3.5-4B Q4_K_M model received each of the 17 frozen request bodies exactly once. Rechecked the manifest, request, report, configuration, GGUF, tokenizer and server hashes. Verified the loopback listener belonged to the new server process. Both executables had active outbound firewall blocks outside loopback. An initial isolation check stopped before any inference because the IPv6 probe reported an unavailable route. In the measured session IPv4 returned access denied and IPv6 reported network unreachable with its block active. The server stopped and the temporary rules were removed after each session.
+
+| Development measure | Saved T | Local Qwen3.5-4B |
+| --- | ---: | ---: |
+| Target first | 9/17 | 17/17 |
+| Target in top three | 16/17 | 17/17 |
+
+All 17 first choices also matched the separate frozen pilot answer key. At rank one the model recovered all eight T misses and retained all nine hits. At top three it recovered the rank-four target and retained the other 16. There were zero abstentions, invalid outputs and request failures. All input-token counts matched the freeze and all completions respected the 80-token limit. Sequential request elapsed time totaled 7.124 s (median 0.406 s), excluding model startup and grading. External API cost was zero. Local electricity and hardware costs were not metered. Raw responses, per-query grades and checksums remain private.
+
+This is a small, exposed, positive-only development comparison against an AI-assisted key. The run did not measure wrong acceptance on absent products, held-out accuracy, reviewer time or deployment precision. Next review the ranking gain alongside the missing negative cases and O05 criteria before proposing a decision-policy evaluation. Keep F1-S closed to tuning.
+
+## F3 controlled absence development freeze (revision 47)
+
+Starting with all 17 revision 23 queries, removed only the keyed reference from each revision 45 request. Verified SHA-256 for the report, original freeze, 17 bodies, configuration and source archive. Checked the target against both frozen pilot key mappings. Read only the 32 development offer objects and reproduced their projected-input digest. Restoring the removed entry at its original position reproduced every original request byte for byte. The 14 retained letters keep their original order and fields. Offline tokenization with the pinned template, tokenizer and GGUF counted 784–891 input tokens. With the 80-token response reserve, the largest request leaves 1,077 of 2,048 tokens free.
+
+Under [monitor identity policy v1.1](../EVALUATION.md#monitor-identity-policy-v1), the agent checked the complete manufacturer/model or part designations against the source objects and prior membership and alias findings. The private evidence records field values, qualifiers and the basis for separating close models, including touch suffixes. The provisional pair tally is 238 different, zero same and zero insufficient. Earlier owner review covered development membership and noticed aliases after exposure to the AI proposals. It provides no independent confirmation of removal. Following the membership and alias checks used in revisions 30–31, the private blind packet mixes all 17 removed-target memberships with the 238 retained comparisons and supplies original fields, the policy and a blank worksheet.
+
+| Query disposition before inference | Count |
+| --- | ---: |
+| Qualified absence | 0 |
+| Excluded for a confirmed retained equivalent | 0 |
+| Unresolved pending independent verification | 17 |
+
+The private manifest SHA-256 is `593ee1a25a3c29660aed018bb67ef2cb26a8a0141f080687bf8091b360863255`. It binds the 17 prepared bodies, empty eligible inventory, case mappings, assessments, review packet, configuration and scoring protocol. No cases were replaced. No F1-S inputs, T recomputation, participant answers, model outputs or generation were used.
+
+Before any request, reconcile sealed independent human judgments on membership and all retained references. Record disagreements and adjudication or leave cases unresolved. Freeze qualifying cases in a successor manifest, verify hashes and re-establish local runtime isolation as in revision 46. Run only a separately authorized nonempty inventory, once per case with no retries. At zero attempts rates are undefined.
+
+Score each scheduled attempt once. A failed execution or missing completion is an execution error. For a returned completion, require exactly one JSON object with the sole key `candidates` and an array of up to three distinct available letters. Malformed JSON, duplicate keys, extra text and unavailable letters, including the removed letter, are invalid format. A valid empty list is correct. A valid nonempty list is a wrong suggestion. Report all four counts and rates over the same denominator including errors. This diagnostic measures suggestions on a constructed development catalog. O05 remains open.
