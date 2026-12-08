@@ -1,12 +1,12 @@
 # Stage 000: data and baseline feasibility
 
-- Revision: 47
+- Revision: 83
 - Status: in_progress (source selection closed; F0 done; F1 in progress; F2-F4 draft)
 - Created: 2026-10-27
 - Owner role: planning chat, then implementation chat per selected task
-- Updated: 2026-12-01
-- Selected task: controlled-absence development inputs frozen pending independent review
-- Execution: ALASKA Monitor selected under D16/D17. F1 loader, diagnostic ledger and bounded development catalog validated. F2-D1 run locally. F1-S structural blocks allocated in revision 27.
+- Updated: 2026-12-08
+- Latest deliverable: [synthetic operator demo](../../README.md#try-the-offline-demo) and development results accessible from the repository root.
+- Next proposed task: evaluate a frozen monitor shortlist on fresh independently reviewed offers. The supplier pilot still needs a batch and its corresponding catalog.
 
 ## Objective
 Determine whether one bounded product-matching task has usable data, defensible labels, and meaningful engineering trade-offs before building the application.
@@ -923,3 +923,364 @@ The private manifest SHA-256 is `593ee1a25a3c29660aed018bb67ef2cb26a8a0141f08068
 Before any request, reconcile sealed independent human judgments on membership and all retained references. Record disagreements and adjudication or leave cases unresolved. Freeze qualifying cases in a successor manifest, verify hashes and re-establish local runtime isolation as in revision 46. Run only a separately authorized nonempty inventory, once per case with no retries. At zero attempts rates are undefined.
 
 Score each scheduled attempt once. A failed execution or missing completion is an execution error. For a returned completion, require exactly one JSON object with the sole key `candidates` and an array of up to three distinct available letters. Malformed JSON, duplicate keys, extra text and unavailable letters, including the removed letter, are invalid format. A valid empty list is correct. A valid nonempty list is a wrong suggestion. Report all four counts and rates over the same denominator including errors. This diagnostic measures suggestions on a constructed development catalog. O05 remains open.
+
+## F3 controlled absence review reconciliation (revision 48)
+
+The owner supplied the completed offline review. The reviewer attested to personal independent blind assessment and reported no assistance or limitations. Verified the embedded judgment checksum, revision 47 manifest and artifact hashes, all 255 unique pair mappings, cited field names on each side, rationales, dates, role and policy. The reviewer rated all 17 removed-target memberships same and all 238 retained comparisons different. Each query has a confirmed membership and 14 confirmed separations. All 17 qualify, with zero retained equivalents, unresolved queries or disagreements requiring adjudication.
+
+The reviewer reported recognizing different brands or models immediately from the titles in most cases. For 237 of the 238 different judgments the reviewer cited only the two title fields. Three of the 17 same judgments also cited only titles. Of the retained comparisons, 172 cross manufacturer boundaries and 66 share a manufacturer according to the frozen identity evidence. Many rationales are brief and repeated. The field citations describe the basis recorded by the reviewer. Review time and the performance of a title-only matcher were not measured. This constructed set has limited coverage of difficult near-equivalents.
+
+The private successor manifest SHA-256 is `e120d2b7e2d7cafd67ff2ad8525f0e09e64a7f84d6a6271c858fd0957b1f9532`. It binds the original export, per-query reconciliation, scoring protocol and all 17 eligible bodies copied byte for byte from the revision 47 freeze. No inference was run. Before a separately authorized run, verify the seals and runtime isolation, then submit each eligible body once and report the four prespecified outcomes over 17 attempts. O05 remains open.
+
+## F3 controlled absence development results (revision 49)
+
+Submitted each of the 17 revision 48 eligible bodies once to the pinned local model after verifying the freezes, body hashes, runtime files, loopback listener and temporary outbound blocks. The client probe returned access denied for IPv4 and network unreachable for IPv6. The server stopped and the temporary rules were removed after the run.
+
+| Outcome | Attempts | Rate |
+| --- | ---: | ---: |
+| Correct empty list | 3/17 | 17.6% |
+| Valid nonempty list with a wrong suggestion | 14/17 | 82.4% |
+| Invalid format or unavailable letter | 0/17 | 0% |
+| Execution error | 0/17 | 0% |
+
+All prompt token counts matched the freeze and all completions respected the 80-token cap. Sequential requests took 5.969 seconds in total, excluding startup and grading. Private grading SHA-256 is `78916076c2fbb4e09f2311bebe0b09471f6aab624399186c1e80cb1911e58646`. The model frequently suggested a retained reference after removal of the exact variant. This constructed development result measures suggestions only. Next inspect the 14 wrong suggestions before proposing changes to candidate presentation or abstention. O05 remains open.
+
+## F3 controlled absence error analysis (revision 50)
+
+Reconciled the 17 saved raw candidate lists with the sealed grades and the exact requests. Reviewed all ranks against the visible offer and candidate fields, using the frozen identity evidence to resolve manufacturer names. Eleven wrong lists contained one suggestion and three contained three, yielding 20 wrong selections across 14 queries. Nineteen selections and 13 first choices shared the query manufacturer. All 13 queries with a retained same-manufacturer option received a wrong same-manufacturer first choice. Among the four queries without such an option, three received an empty list and one received a cross-manufacturer 24-inch suggestion.
+
+Observed overlaps included adjacent model numbers within one line, a shared numeric stem with a different touch suffix, a matching diagonal across different lines, and repeated retailer wording. Some same-brand selections shared little beyond the brand. One reference appeared six times, including as first choice for three offers of one removed identity. Counts therefore describe these requests and this fixed catalog order. The model supplied letters only; the feature comparisons are retrospective interpretations. The private per-rank inventory SHA-256 is `056b5bb253d610bb5bcdac2e2d6b0313622758e121c386c48862d2cc5756ddf6`. No new generation or test inputs were used.
+
+Proposed next experiment: change only the instruction to require positive exact-variant evidence for each returned candidate and an empty list when all available models conflict. Freeze that prompt before running both present and absent versions of the same 17 queries. Compare correct empty lists with the existing 3/17 and track any loss against the existing 17/17 present top-1 hits. This would be a development iteration on exposed cases. O05 remains open.
+
+## F3 paired exact-evidence prompt experiment (revision 51)
+
+Replaced only the system message with the [exact-evidence instruction](../data/f3-exact-evidence-prompt.txt). Retained every user message, catalog order and decoding setting from revisions 45 and 48. Froze 34 bodies and the scoring protocol before inference (manifest SHA-256 `08ec3cfcf76808b134ba97ca35e9c26a3af801617a6c69276277e83dfc5a1b43`). Paired the two conditions by original request and alternated which came first. All 815-986 input-token counts matched runtime usage and each completion fit the 80-token reserve. Verified pinned runtime and model hashes, the loopback listener and outbound isolation. Sent each body once and stopped the server and removed temporary firewall rules.
+
+| Development measure | Original instruction | Exact-evidence instruction |
+| --- | ---: | ---: |
+| Present target first / in top three | 17/17 for both | 9/17 for both |
+| Empty list with present target | 0/17 | 8/17 |
+| Correct empty list with absent target | 3/17 | 17/17 |
+| Wrong suggestion with absent target | 14/17 | 0/17 |
+
+All 14 prior absence errors changed to empty lists, all three original correct abstentions remained, and eight previously correct present first choices changed to empty lists. Neither condition had format or execution errors. Grading SHA-256 is `3fd0761a72d4794d73a5ddd52e1fb9537a2939b4c4f5b1e4812297481d4eaba9`. This was a prompt iteration on exposed development cases. Keep both baselines and inspect the eight new present abstentions against the nine retained hits before another prompt change. Production traffic mix and the relative costs of misses and wrong suggestions remain unknown. O05 remains open.
+
+## F3 present abstention analysis (revision 52)
+
+Checked all 17 present responses against the sealed revision 51 grades and inspected the exact projected fields for each query and its keyed reference. Using the reviewed model or part identifier as a diagnostic lookup, searched titles case-insensitively with alphanumeric boundaries, preserving punctuation and suffixes. Every query title contained its complete identifier. In every 15-entry catalog only the target title contained it, and none of the 14 retained titles contained it after removal. This lookup uses the key; it does not measure a system's ability to extract the correct identifier from an unseen offer.
+
+| Visible evidence | Empty despite present target (8) | Correct first choice (9) |
+| --- | ---: | ---: |
+| Identical case-sensitive identifier occurrence in both titles | 7 | 9 |
+| Only case differs | 1 | 0 |
+| Structured model or part number populated on either side | 1 | 4 |
+| Both sides lack structured model and part number | 7 | 5 |
+
+Three offers for one identity had the same target title and full code. Two yielded hits and one an empty list. All three differed from the reference in nominal/viewable size wording. Only the two hits had a structured manufacturer on the query side. These observational differences do not isolate the cause of the responses. No new generation or F1-S data access occurred. Private per-case evidence SHA-256 is `1bf156e823328aba744dbdaf4617d45f1d6471380be743faba8a6de309e14dd5`.
+
+Next test a deterministic title-identifier baseline using only inference-visible fields. Freeze extraction and conflict rules before scoring both development conditions. Use the private key only for grading, preserve suffixes and report ambiguous extraction and abstentions. Compare against both frozen prompts before considering another model run. O05 remains open.
+
+## Deterministic title identifier baseline (revision 53)
+
+The [inference function](../../title_identifier_baseline.py) case-folds titles and extracts intact tokens with at least two digits and an ASCII letter preceding a digit. It retains internal dots, slashes, hyphens and underscores, and filters resolution tokens and transport addresses. A suggestion requires identical nonempty extracted sets and one surviving reference. Conflicting unambiguous structured identifiers veto a candidate. Missing or ambiguous structured fields do not establish a conflict. The function consumes only the projected offer and catalog. It has no model dictionary or answer-key input.
+
+Froze code hashes and protocol before prediction, verified all 34 original body hashes and sealed predictions before grading. Private freeze SHA-256: `71bb9080c805bbfc21fba0e983c646fb776b3fa5432a25ab8a11cf653c6a9a95`. Prediction SHA-256: `c672076b54f97a5dbd5626830a4097ca651b0744ba19a193c814c0515ce5b0df`.
+
+| Development outcome | Original prompt | Strict prompt | Deterministic rule |
+| --- | ---: | ---: | ---: |
+| Present target first | 17/17 | 9/17 | 15/17 |
+| Empty with present target | 0/17 | 8/17 | 2/17 |
+| Correct empty with absent target | 3/17 | 17/17 | 17/17 |
+
+All 15 suggestions were correct. All 17 absent queries had zero shared extracted tokens with the reduced catalog. Every query yielded at least one token. Two distinct queries yielded multiple tokens: one genuine model and part number pair matched on both sides; the other included a luminance measurement. Both present misses were abstentions due to a measurement token on one side only (once on the offer and once on the reference). No competing reference labels remained in any case. Compared with the strict prompt the rule recovered seven of eight omissions and lost one prior hit. The extractor was designed after inspection of these same cases. No post-score changes, new inference or F1-S access occurred.
+
+Six synthetic checks covered extraction, case, suffix differences, duplicate candidates, conflicting code sets and conflicting structured models. All 38 existing offline tests passed. Next evaluate the frozen rule on fresh independently labeled development offers, including measurement tokens, conflicting qualifiers and duplicate references, before changing extraction or considering automatic decisions.
+
+## Fresh development challenge freeze (revision 54)
+
+Used the pinned revision 27 partition inventory to restrict title screening to the 40 development blocks (360 records). No reserved test offer was opened. Selected four blocks purposively for measurement expressions, close model suffixes, and explicit condition, stand or quantity wording. Selected one query and two cross-host reference offers per block. All four queries use the same eight original references. The 12 distinct payloads and locators are new to the revision 53 diagnostic. These development titles have now been inspected. This is a bounded challenge, with neither random sampling nor verified product identities at intake.
+
+Verified the original archive, allocation and unchanged revision 53 source hashes. Froze the mapping, evaluation protocol, 32 shuffled review pairs and four full-catalog predictions privately. Manifest SHA-256 is `4681b7eb3d6574248339aa3a8e99dab90759c49cf7ffb4b8c1b55ae7fd195d24`. The offline HTML contains original fields and an empty worksheet; the organizer retains the crosswalk and predictions. Browser checks exercised editing, reload, draft round trip and synthetic sealed export. Source blocks and similar titles supply no ground truth.
+
+Await the independent human export. Verify all 32 judgments before scoring. Report multiple equivalents, conflicts, unresolved cases and attrition. For paired absence remove every verified equivalent and require separation from every retained reference. No new quality metric is available yet. O05 remains open.
+
+## Fresh challenge review reconciliation (revision 55)
+
+Verified the independent human review declaration, packet and judgment digests, all 32 pair mappings, field citations, rationales, dates and policy. The reviewer reported eight same and 24 different. Preserved the original export. Reconciliation accepted three same and 24 different, holding five positive judgments under D17 v1.1. Four rationales establish a common model without resolving lot quantity, an explicit stand/open-box configuration or one-sided used condition. The fifth leaves a 1920 versus 1980 horizontal resolution discrepancy unexplained. No replacement or unilateral relabeling was performed.
+
+Of four full-catalog queries, two have confirmed presence. Both frozen predictions were empty (0/2 hits). One had two confirmed equivalents and the rule abstained on multiple references. The other had one confirmed equivalent and one disputed pair; the rule abstained on conflicting extracted sets. For the other two queries, one empty response and one suggestion remain ungraded. Only one query qualified for paired absence: removing both equivalents left six confirmed different references and the unchanged rule returned an empty list (1/1). Three reduced cases remain unavailable. These partial denominators do not support generalization.
+
+Private reconciliation manifest SHA-256: `a04b62bed02780198c884df0365069634916298d6e1475384918afb161d87445`. A separate five-pair offline packet contains original fields, policy and blank judgments. Next obtain independent blinded adjudication before updating these dispositions. O05 remains open.
+
+## Fresh challenge adjudication intake (revision 56)
+
+Verified the revision 54 and 55 freezes, returned judgment checksum, five pair mappings, field citations, dates, policy and role. The reviewer attested to independent personal blind assessment and labeled all five pairs same. The AI-assisted reconciliation preserved these judgments alongside the initial assessments. Three rationales identify the monitor model without reconciling lot size or the offered package. One explicitly recognizes used versus unknown condition without resolving it. One cites many matching attributes without addressing the conflicting horizontal resolution. Under D17 v1.1 all five remain unresolved.
+
+Effective inventory remains three accepted same, 24 different and five unresolved pairs. The frozen results remain 0/2 present hits (two of four queries ungraded) and 1/1 correct paired absence abstentions (three of four unavailable). No predictions were rerun. Private intake manifest SHA-256 is `72a237deb93b1b5a47751bfaa7053697ddc1562ffb98ed451e47a6d2461ce98a`. Retain the partial result unless new offer-specific evidence reconciles the material qualifiers or resolution. O05 remains open.
+
+## Manual title shortlist comparison (revision 57)
+
+The [manual shortlist](../../title_review_shortlist.py) reuses the frozen extraction and field-conflict checks. It returns all one to three surviving labels in original catalog order, with no ranking; zero or more than three produces an empty list. The private code and protocol freeze SHA-256 before evaluation was `93f52b0837a479df58255c76d405b744fabed672227e29855ada4e047dad6929`. Replayed the unique rule against all saved comparator outputs. Scored a hit for any confirmed equivalent and independently checked each list for any confirmed different variant.
+
+| Condition | Unique rule | Shortlist |
+| --- | ---: | ---: |
+| Original present, hits | 15/17 | 15/17 |
+| Original verified absence, correct empty | 17/17 | 17/17 |
+| Fresh confirmed present, hits | 0/2 | 1/2 |
+| Fresh verified paired absence, correct empty | 1/1 | 1/1 |
+
+Only one of 39 paired outputs changed: a prior abstention became two confirmed equivalents. Neither method returned a confirmed different reference in any of the 37 gradable conditions. The two unresolved full catalogs retained one empty list and one suggestion of unresolved identity. Three fresh reduced catalogs remain unavailable; the five held pairs retain their dispositions. No model calls, test-set access or automatic acceptance decisions. Checked zero through four matching references, suffix and structured conflicts, and missing codes on synthetic inputs. All 38 existing offline tests passed. Private comparison SHA-256: `9c5aa60debe730cd02a000a5e0ec8a9e1e3ef125e3591c327b65efd2a8cdf558`.
+
+The recovered case motivated the change. To estimate its value beyond that case, keep both rules frozen and collect independent development judgments on other catalogs with competing codes, including lists mixing genuine equivalents and conflicting variants.
+
+## Competing-reference development freeze (revision 58)
+
+Restricted archive member reads to the pinned revision 27 development allocation. Revision 54 had already screened titles across all 40 blocks (360 records). The selected offers, blocks and pair judgments are new to the R53/R54 matching experiments. Prior title exposure prevents a claim of unseen development inputs. Allocation already excluded earlier exposed blocks and known aliases. Unknown aliases remain possible.
+
+Before screening, recorded a private protocol limiting independent review to eight queries and 32 pairs. Removed four R54 blocks (43 records), seven further blocks (63 records) conservatively overlapping historical title identifiers, and four duplicate payloads. Screened each of the remaining 250 queries against every remaining other-host reference. The unique rule found 38 unique agreements, 31 conflicts, 29 queries without a code, 12 without overlap and 140 multiple-reference abstentions. Of those 140, 58 yielded two or three survivors across 17 distinct code sets; 82 exceeded the cap. Twelve of the 58 had differing title qualifier markers. Neither code agreement nor source grouping establishes identity.
+
+Prioritized differing condition, quantity or package wording, then locator hash. Inspection of the provisional selection showed that punctuation and additional part identifiers could repeat a model family across queries. Before review, preserved that selection privately, broadened the historical overlap guard to identifier bases, prohibited repeated identifier families among queries and prohibited block reuse across selected catalogs. This correction left screening counts unchanged. Each final catalog retains every surviving reference and one different-code distractor in hash order. Eight queries yield four two-item and four three-item predictions, eight unique-rule abstentions and 28 review pairs. These are frozen outputs, with no identity labels yet.
+
+For each method, use all eight queries as the denominator. Count lists containing any confirmed same variant and lists containing any confirmed different variant independently, including mixed lists in both. Report empty lists, lists containing insufficient evidence, the number of such suggestions, and any missing or disputed judgments separately. An empty list alone cannot establish absence. This purposive development exercise measures behavior on the selected catalogs only.
+
+Verified both frozen rule files and their shared dependency against revision 57, replayed both outputs for every ordered catalog, and verified the complete pair set and embedded packet seal. In offline Chrome, exercised editing, reload, draft download/import, invalid import, mandatory evidence and declaration checks, and a synthetic 28-pair JSON export with verified checksum. Raw inputs, crosswalk, predictions and reviewer HTML remain private. Manifest SHA-256 is `15e9e5cfbc40289e131e8ffdac3f391cb9b144f163c50d6458af1bad169cdf0c`. Next obtain the independent blinded export, verify its completeness and reconcile field evidence under D17 v1.1 before scoring. O05 remains open.
+
+## Competing-reference development results (revision 59)
+
+Verified the R58 freeze, replay of both methods, returned packet and judgment digests, all 28 ordered pairs, cited field names, rationale, date, policy and role. The reviewer declared independent blind assessment without reported assistance. Preserved all 18 same and ten different judgments. AI-assisted evidence reconciliation accepted three same and ten different and held 15 positive judgments. Six lack support for a trailing identifier qualifier, four leave one-sided new condition unresolved, one leaves conflicting UPCs, and three leave condition, suffix or response-time discrepancies. One further positive explicitly pairs brand new with scratch-and-dent refurbishment. Retained it as disputed without replacing the human verdict.
+
+| Frozen list outcome across all eight queries | Unique | Shortlist |
+| --- | ---: | ---: |
+| Any confirmed equivalent | 0 | 2 |
+| Any confirmed different variant | 0 | 1 |
+| Both confirmed outcomes on one list | 0 | 0 |
+| Empty | 8 | 0 |
+| Any disputed suggestion | 0 | 6 |
+| Disputed suggestions | 0 | 15 |
+| Reviewer-labeled insufficient suggestions / lists | 0 / 0 | 0 / 0 |
+
+All 20 shortlist suggestions are accounted for: three confirmed equivalents, two confirmed regional mismatches on one list and 15 disputed suggestions. One list contains both a confirmed equivalent and a disputed suggestion. All eight distractors were confirmed different. Without reconciliation, reviewer labels alone would imply seven hit lists and one list containing a different variant. The verified partial result supports surfacing candidates for manual inspection only. No absence, production accuracy or handling-time estimate follows from this challenge. Close this round with the disputes visible. No further labeling batch is planned. Next product decision is whether to use the shortlist in the operator workflow. Private comparison SHA-256 is `7af3ee8b90a4c39c7c885df3e973946a56ec11132925c6aa7e287cf247435c56`.
+
+## Local operator workflow (revision 60)
+
+Built a [standalone operator interface template](../../operator-review.template.html) and populated a private offline copy with two R59 cases: one with confirmed equivalents and one with conflicting regional identifiers. Each exposes both suggestions and its remaining catalog reference. The operator can inspect original fields, cite evidence from both sides and record either a reference or an unresolved disposition with a rationale. The browser stores one explicit decision per query and packet version. The next explicit save replaces that decision.
+
+Validated both paths in offline Chrome with disposable decisions. After a reload, both queries restored their own inspected reference, disposition, evidence fields and rationale. This verifies the workflow only. Next try the interface in an operator walkthrough before deciding whether it warrants changes.
+
+## Multiple operator selections (revision 61)
+
+The operator walkthrough identified a need to record several matching references. The prototype now retains the evidence fields per inspected pair and saves all selected letters together with one decision rationale. Selecting unresolved clears match selections. Previous single-reference decisions load under the same packet key. Offline Chrome checks exercised a legacy match, a second match, missing evidence validation, saving both selections, reload and conversion to unresolved.
+
+## Project-data decision export (revision 62)
+
+Loaded one additional original development offer and its three ordered references from the R58 packet. Recomputed the two suggestions with the frozen shortlist and checked them against the saved prediction. The private offline form exports the saved operator decision, rationale, evidence fields, packet identifier and catalog letter-to-record mapping. Offline Chrome exercised selecting multiple references, reload and downloading a synthetic unresolved decision as parseable JSON. The example uses research data already present in the project. Supplier feed integration remains untested.
+
+## Operator attribute comparison (revision 63)
+
+The local operator form compares response time and condition with source field names. A single millisecond expression in the title supplies response time when the structured value is absent. Missing condition remains unknown. Decisions and JSON exports include the compared values for selected and currently inspected references alongside the operator rationale. The packet and browser storage key remain compatible with prior decisions. Offline Chrome verified the R007 comparison, legacy reload, multiple selections, unresolved save and downloaded JSON values, source and rationale. These fields are descriptive and impose no matching veto.
+
+## Local operator decision import (revision 64)
+
+Run the [importer](../../operator_decision_import.py) with Python 3.12 and three positional paths: decision JSON, matching offline HTML form and local SQLite database. It validates packet membership, catalog mapping, action, field evidence and optional comparison snapshots. The register stores operator decisions separately from reference judgments. A packet/query primary key makes identical retries idempotent and rejects a conflicting replacement.
+
+Imported the returned development decision for two references. A second CLI import reported an existing decision; a database read found one row equal to the original JSON. Temporary-database checks rejected a changed rationale, wrong packet, unknown evidence field and invalid comparison snapshot while retaining the original decision. This closes the local development workflow through durable intake.
+
+## Supplier pilot intake (revision 65)
+
+Workspace inventory on 2026-12-04 found no identifiable operational supplier batch paired with its full catalog and permission for local pilot use. Existing benchmark samples, ALASKA development records and derived operator packets have research provenance. The R62 builder uses one R58 development offer and three references. F1-S contents remained sealed. No model or external service ran.
+
+Replayed the R62 offline Chrome check for field comparisons, multiple selections, evidence validation, reload, unresolved disposition and JSON download. Replayed one stored development decision against its form in a temporary SQLite register. An identical retry kept one row, and a conflicting retry was rejected with the original payload intact. These checks cover development data only.
+
+Pilot intake is blocked. Zero eligible batches, selected offers, frozen suggestions and operator decisions. Obtain the operational offers and corresponding full catalog with original fields and IDs, plus confirmation of permitted local processing and operator review. Before inspecting predictions, freeze selection, operator workload limit and accounting for every selected offer. No pilot quality or timing result is available.
+
+## Supplier pilot file search (revision 66)
+
+The owner confirmed that the intended supplier batch and catalog may be processed locally and shown to the pilot operator. A filename search outside the repository covered local download, document, desktop, OneDrive, project, source and backup folders. Recognizable CatalogMatch downloads were prior review or decision exports. Generic workbook names did not establish supplier provenance or identify a corresponding full catalog. No eligible pair was identified. F1-S contents remained sealed. The next input is a locator such as a supplier name, filename fragment or containing folder. The revision 65 pilot counts remain unchanged.
+
+## WDC television benchmark intake (revision 67)
+
+Obtained the TV catalog, archived offer pages and TV correspondences from the [WDC product matching gold standard](https://webdatacommons.org/productcorpus/). This is a separate research benchmark from the earlier WDC Products example. The actual TV files contain 60 distinct references and a complete 500-by-60 matrix (214 positive and 29,786 negative pairs). These counts differ from the publisher overview. WDC describes negatives generated through closure and a catalog focused on product features rather than seller bundles. Pair labels do not independently establish exact sellable variant identity.
+
+Selected 12 node IDs by a fixed salted hash independent of label values and title content. Extracted all 12 archived HTML titles without executing the pages. Kept all 60 catalog records, 720 source judgments in a separate grading file and exact SHA-256 digests privately. All catalog MPN fields are populated and ten contain a slash. Product name and normalized names are reserved for linkage under publisher instructions. The matching input omits the catalog name key. The public download page gives no verified redistribution grant for merchant content. The separate optional feature-extraction file returned HTTP 429; the matching sample uses the archived offer pages. Next specify a leakage-free mapping from original catalog attributes to matcher inputs before freezing predictions. No inference or performance measurement occurred.
+
+## WDC television rule comparison (revision 68)
+
+Compared offer title ↔ catalog MPN on all 12 revision 67 offers in the original 60-reference catalog order. The protocol was saved before prediction. Each rule received the archived page title (whitespace collapsed at intake) and the complete original catalog MPN as its reference title, preserving suffixes, hyphens and slashes. The structured manufacturer, model and part number lists were empty on both sides. Only the frozen extractor processed the text. Positional handles preserved catalog order for grading. Record IDs, paths, catalog names, normalized names and labels were excluded from matching.
+
+Verified the intake file hashes and the revision 57 freeze for both rules and their shared dependency. Two offline Python 3.12.4 runs produced byte-identical predictions (SHA-256 `1ef22a22ded134c8d99e7d565dfd5cf274321f7de4e6ed63b2879be7ac1da304`). Verified the grading digest and opened the labels after sealing predictions. Checked the exact 12-by-60 key matrix, rejecting duplicate keys and requiring binary labels. Five queries had a WDC-positive reference. All seven remaining queries stayed in the denominator. A mixed list would count in both query-level suggestion columns.
+
+| Rule | Empty lists | Any WDC-positive | Any WDC-negative | Positive suggestions | Negative suggestions |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Single suggestion | 12/12 | 0/12 | 0/12 | 0 | 0 |
+| Up to three | 12/12 | 0/12 | 0/12 | 0 | 0 |
+
+All 12 paired outputs agreed. On 11 offers the extractor found a query code but no shared code. On one there was overlap without an equal code set. Neither rule reached a choice among competing references. An empty list does not establish catalog absence. This small historical sample measures agreement with WDC labels, including closure-derived negatives, and cannot establish exact sellable identity or supplier performance. Raw inputs, mappings and detailed predictions remain private. Next inspect code extraction on the five WDC-positive queries to explain the missed counterparts while preserving this baseline.
+
+## WDC television missed counterparts (revision 69)
+
+The five WDC-positive queries each had one positive reference. Rechecked the frozen code, mapping, predictions and grading matrix, then compared the extracted code sets for each positive pair. Both rules require equal sets. Four pairs shared no complete extracted token and one shared the full catalog MPN. No positive pair had a structured identifier conflict.
+
+| Observed difference | Positive pairs | Why the suggestion was lost |
+| --- | ---: | --- |
+| Internal hyphen absent from the title code | 1 | Each side yielded one token. The tokens differed only by the hyphen. |
+| Catalog suffix absent from the title | 2 | Each title supplied a strict prefix of the MPN. One missing suffix was attached directly and one began with a slash. |
+| Full MPN plus a shorter form in the title | 1 | The full MPN matched. The additional prefix made the title code set larger. |
+| Space in the title where the MPN has a hyphen | 1 | The extractor split the title code and discarded its second fragment, which contained only one digit. The catalog yielded one intact token. |
+
+These observations explain the frozen outputs on this sample. WDC labels alone cannot establish that an omitted suffix is immaterial to the sellable variant. The private pair trace retains the source text and code sets. The revision 68 baseline stands. A next experiment could test the narrow full-MPN-plus-prefix case on separate labeled data and count newly introduced wrong suggestions as well as recovered positives.
+
+## WDC full MPN plus prefix experiment (revision 70)
+
+Used all 488 remaining TV offer IDs, excluding the 12 discovery offers, with the same ordered 60-reference catalog and title-to-MPN mapping. The offline experimental comparator admitted one additional pattern: the catalog MPN must yield exactly its complete case-folded value as a single code, and the offer code set must contain that full value plus exactly one strict prefix of it. Kept the structured conflict veto and applied both original output caps. No suffix was removed from any catalog identifier.
+
+Checked intake and rule digests. Predictions used only node membership from the correspondence file. Two independent executions agreed byte for byte (prediction SHA-256 `ac8c3947849ea51c0f05bd782d816ba326ce8791e9bafd577f81d2c4af823b5a`). After prediction, verified 29,280 distinct binary pair judgments covering the complete matrix. WDC supplied at least one positive for 209 queries.
+
+All four configurations produced identical ordered outputs: 450/488 empty lists, 38/488 lists containing a WDC-positive suggestion, and 0/488 containing a WDC-negative suggestion. There were 38 positive suggestions and zero negative suggestions per configuration. The extension recovered zero additional positives and introduced zero wrong suggestions. The queries are distinct by source ID and share the discovery catalog. This measures historical WDC agreement and does not establish performance on independent products or operational traffic. Retain the frozen rules.
+
+## WDC title evidence in missed positive queries (revision 71)
+
+Checked the intake digests, frozen revision 70 predictions and complete grading matrix. Each of the 171 abstaining WDC-positive offers had one positive reference. Reconstructed the intake page titles offline. Classified the strongest textual evidence for that reference's MPN, in the order below. Searches ignored case and required boundaries outside word characters at both ends.
+
+| First applicable observation | Queries |
+| --- | ---: |
+| Full MPN present verbatim apart from case | 3 |
+| Full alphanumeric sequence present after allowing spaces, dots, slashes or hyphens between characters | 56 |
+| Only a strict leading substring found under the same separator rule | 86 |
+| None of those patterns found | 26 |
+| Total | 171 |
+
+For a partial code we required at least four alphanumeric characters including a letter and two digits. A prefix can be a family code or coincidental overlap. The full-code counts describe text spans, which can occur inside longer punctuated identifiers or compatibility descriptions. This label-guided diagnostic measures evidence availability among missed positives only. It does not estimate retrieval gains or the risk of confusing variants. The frozen matcher was unchanged. Next evaluate separator-tolerant full-code retrieval against negative as well as positive pairs, preserving suffix characters and measuring ambiguous candidates.
+
+## WDC full MPN retrieval with separator tolerance (revision 72)
+
+Scanned every archived title for each of the 60 complete MPNs on the same 488 development offers as revision 70. Reused revision 71 case folding, word-character boundaries and optional whitespace, dots, slashes or hyphens between successive characters. All letters and digits, including suffixes, were required in order. Other punctuation had to match literally. Before grading, the initial catalog validation stopped on one MPN containing a backslash. Preserved that character literally and repeated the full run. Catalog order was preserved. The experiment searched for a span within the title without requiring equality of extracted code sets.
+
+Verified input and baseline hashes and obtained identical prediction files from two runs (SHA-256 `de42520f132518ae3b5febc90a16e0ce643b01a2d6b174f476da1a3d5569dbcf`). Graded all 29,280 distinct WDC judgments, including all 279 queries without a labeled counterpart. Both output caps produced the same results.
+
+| Retrieval method | Empty lists | Any WDC-positive | Any WDC-negative | Positive / negative suggestions |
+| --- | ---: | ---: | ---: | ---: |
+| Revision 70 frozen baseline | 450/488 | 38/488 | 0/488 | 38 / 0 |
+| Full MPN span with separator tolerance | 312/488 | 97/488 | 79/488 | 97 / 79 |
+
+The experiment retained all 38 baseline suggestions and added 59 positive and 79 negative suggestions. Exactly 176 queries returned one candidate and zero queries returned multiple candidates. Coverage of the 209 WDC-positive queries rose from 38 to 97. The change combines separator tolerance with allowing other title codes, so the aggregate difference cannot isolate the effect of punctuation. This is a label-informed development comparison on the same catalog. Keep the frozen rule and investigate why the 79 WDC-negative titles mention a catalog MPN before considering this for operator suggestions.
+
+## Sold items in WDC-negative MPN suggestions (revision 73)
+
+Rechecked the intake hashes, frozen revision 72 predictions and grading matrix. Inspected the archived title and suggested MPN for each of the 79 WDC-negative suggestions. In this AI-assisted title review all 79 titles identified a part or accessory associated with the TV model. Zero described a complete television as the item offered and zero were indeterminate from the title. This describes the listing wording only. Physical compatibility was not verified and WDC labels were preserved.
+
+| Item offered in the title | Offers |
+| --- | ---: |
+| Circuit board or power supply | 36 |
+| Stand, base or stand legs | 19 |
+| Cable or power cord | 8 |
+| Remote control | 8 |
+| Other component or accessory (speakers, buttons, backlight strips, Wi-Fi module or camera) | 8 |
+
+Counted each offer once according to the item offered, including cables connecting two boards in the cable group. The 79 records contained 54 distinct title strings and 53 suggestions pointed to the same catalog MPN. This concentrated negative-only slice explains the observed errors but cannot estimate the effect of suppressing accessory mentions on genuine TV offers. Private case assignments retain the original titles. Next examine the 97 WDC-positive suggestions for the same part language in context, including accessories supplied with a television, before proposing any exclusion.
+
+## Sold items in WDC-positive MPN suggestions (revision 74)
+
+Rechecked intake hashes and the revision 72 prediction digest, replayed grading and inspected all 97 positive title/MPN pairs (61 distinct title strings). In this AI-assisted title-only review, 94 titles described a television and three described a standalone accessory: one remote and two stands or sets of stand legs. All three pointed to the same TV MPN. No title explicitly offered a TV bundled with a separate remote or stand. Among the 94 TV titles, 16 described a TV/DVD combination, four named USB connectivity, four named Wi-Fi and one described a screen defect. These contexts differ from selling a replacement component.
+
+| Subject identified in title | WDC-positive suggestions | WDC-negative suggestions (revision 73) |
+| --- | ---: | ---: |
+| Television | 94 | 0 |
+| Part or accessory | 3 | 79 |
+
+Suppressing exactly the cases assessed as standalone parts or accessories would remove 79 WDC-negative and three WDC-positive suggestions among the 176 retrieved. This retrospective tally uses the inspected title assignments; it does not measure an executable filter. The original benchmark labels and matcher remain unchanged. The discrepancy concerns what the title offers versus the product linked by WDC. Full-page or independent human adjudication was outside this review. Next freeze a title-context filter and test it on separate offers including TVs explicitly bundled with accessories.
+
+## Frozen TV title context filter (revision 75)
+
+Froze the [experimental filter](../../tv_title_context_filter.py) before selecting titles (file SHA-256 `2b13c0cc7064d1500397163a6890a793a78ab7a461d77eac19415d429f5f4ec2`). It suppresses a title containing a listed accessory phrase unless a TV term and then an inclusion marker precede the first such phrase. Keeping a title leaves it eligible for review.
+
+Used revision 72 empty outputs, excluding revision 71 cases, discovery titles, the positive and negative title reviews and case-insensitive duplicate titles. Inspected all 163 remaining distinct titles from the same historical archive. This tests the filter in isolation on separate titles. These offers produced no candidates in revision 72, so applying a post-retrieval filter to them cannot measure matching improvement. AI title assessments were made before scoring and are not independent gold labels.
+
+| Assessed title subject | Kept | Suppressed |
+| --- | ---: | ---: |
+| TV | 53 | 0 |
+| Other item | 23 | 84 |
+| Unclear or family page | 3 | 0 |
+
+No title in this pool explicitly offered a TV with a separate remote or stand. On six separately constructed English fixtures, both standalone accessories were suppressed and three of four TV bundles were kept. The phrase “TV and remote included” was incorrectly suppressed. Kept the failed case and the original freeze. Real bundle retention remains unverified. Next obtain distinct real TV bundle listings with independently assessed sold-item labels.
+
+## Independent TV bundle review intake (revision 76)
+
+Verified the archive and revision 75 filter digest. Screened archived page text for inclusion wording near remote or stand mentions, deduplicated titles, and retained 23 TV-related pages after excluding seven phone pages. The private reviewer packet contains archived titles, contextual evidence and blank judgments. Negations and uncertain evidence remain eligible for review. Predictions use only the titles and were saved separately before review (prediction file SHA-256 `4c3280664efbf104dc1bc18deeffe10d8d644a6d6a956e212999fb6bc632c69d`). Checked all 23 case IDs, distinct titles and blank response fields.
+
+This is a new evidence packet from the previously used archive. It cannot establish performance on independent unseen offers or titles explicitly naming bundled accessories. Independent human judgments are pending. Once returned, verify case IDs, source text, evidence and reviewer independence, then score TV offers with confirmed included remotes or stands separately from standalone accessories and unclear cases. No retention result is available yet.
+
+## Returned TV bundle review (revision 77)
+
+Verified the returned packet fingerprint, all 23 unique case IDs, exact source titles and excerpts, and the sealed prediction digest. The export contains the reviewer's affirmative independence declaration. The original answers were preserved privately. The reviewer marked all 23 items as TVs and recorded 17 with both accessories, three with a remote, one with a stand, one explicitly without either, and one unclear.
+
+An AI evidence check applied the original packet instructions. Of the 17 “both” judgments, nine cited stand dimensions alongside explicit remote inclusion, and one cited a remote model alongside explicit stand inclusion. These ten excerpts supported at least one included item but did not explicitly establish both. Across 22 cases, the quote or its ellipsis-separated fragments occurred in the source. The remaining entry supplied a comment rather than a quote and concerned a family specification page with unclear contents.
+
+| Inclusion supported by excerpt | Cases | Kept by frozen title filter |
+| --- | ---: | ---: |
+| Remote and stand | 7 | 7 |
+| Remote confirmed, stand unconfirmed | 12 | 12 |
+| Stand confirmed, remote unconfirmed | 2 | 2 |
+| Both explicitly absent | 1 | 1 |
+| Unclear (family page) | 1 | 1 |
+
+The filter retained all 21 cases with evidence of a supplied accessory and all 23 packet titles overall. No standalone accessory offers were identified, so suppression on such offers is unmeasured here. Selection used page-body evidence from a previously used archive; the filter saw only titles. Next evaluate real titles that themselves explicitly offer a TV with a remote or stand alongside standalone accessories.
+
+## Archived listing titles explicitly naming accessories (revision 78)
+
+Scanned 1,521 files in the digest-verified local page archive for headings, title metadata and linked listing titles mentioning televisions and accessories. The 393 distinct screened strings included repeated offers and truncated link text. Selected a small title-context challenge before running the frozen revision 75 filter: two unambiguous TV-plus-remote listing titles and eight standalone accessory titles (four remotes and four stands). Each of the ten source links pointed to a distinct marketplace listing ID. These were archived listing links embedded on other pages. Destination pages and package contents were not independently verified.
+
+| AI assessment from the listing title | Kept | Suppressed |
+| --- | ---: | ---: |
+| TV explicitly offered with remote | 2 | 0 |
+| Standalone remote | 0 | 4 |
+| Standalone stand | 0 | 4 |
+
+Both positive titles placed the accessory after the TV with an explicit inclusion marker (a plus sign or the word “with”). The predicted decisions agree with the title readings on these ten selected examples. This is a purposive wording check without independent human labels or WDC pair grades. No TV-plus-stand title or accessory-before-inclusion wording was tested here. The revision 75 synthetic failure on a trailing inclusion marker remains open. Next seek real offers with that word order before considering a rule change. The source titles, provenance, decisions and reproducible checks remain private.
+
+## Trailing accessory inclusion wording (revision 79)
+
+Scanned 1,521 files in the digest-verified local archive. Examined page titles, H1 headings, social title metadata and archived listing links without requiring a TV keyword. Selected strings of 6–499 characters with a remote, stand, pedestal, base, feet or legs term followed within 80 characters by inclusion wording, including negations. Inspected all 11 distinct case-folded strings. Nine described stands with mounting hardware included or excluded; two described remotes with batteries excluded. The frozen revision 75 filter suppressed all 11 strings. Distinct strings may represent the same listing.
+
+No screened title offered a television with a remote or stand using the target trailing construction. Bundle retention for this construction is undefined. These controls show that the trailing inclusion marker can refer to a third item. The known synthetic bundle failure remains unresolved. Further testing needs real titles from another source with the accessory explicitly included in the TV sale.
+
+## External listing titles with trailing inclusion (revision 80)
+
+On 2026-12-05 selected four distinct public listing pages from OfferUp (three) and Gumtree (one) by searching for TV titles with “remote included” or “stand included”. Checked each displayed listing heading and seller description for a TV sold with the named accessory. Three headings relied solely on trailing inclusion wording; one also had an earlier abbreviated inclusion marker. The digest-verified revision 75 title filter suppressed all three trailing-only cases and kept the mixed-wording case. One of four real TV offers survived. This purposive development check confirms the known word-order failure but cannot estimate its prevalence. Assessments reflect seller wording; independent labels and redistribution rights were not established. The minimal source records and replay remain private. Next compare a narrowly scoped trailing-inclusion rule against the revision 79 accessory controls.
+
+## Trailing inclusion filter comparison (revision 81)
+
+The [experimental extension](../../tv_trailing_inclusion.py) preserves existing keep decisions. For a suppressed title, it requires a TV term before the first accessory phrase and checks that this phrase names a remote or stand (optionally both) directly followed by “included”. It guards against immediate “no” or “without” qualifiers. Verified the original filter digest before replay.
+
+| Development cases | Frozen filter | Extension |
+| --- | ---: | ---: |
+| Revision 80 TV bundles kept | 1/4 | 4/4 |
+| Revision 79 accessory title strings suppressed | 11/11 | 11/11 |
+
+All three changed decisions recovered bundles. All six synthetic checks passed, including the original trailing-word-order failure, negative wording and screws included with a stand. The four bundle titles informed the change; the controls can include multiple titles for the same listing. This is a targeted regression check. Next freeze this variant and assess independent listings, including standalone accessories described alongside an included remote or stand, before adopting it.
+
+## Fresh trailing-inclusion listing comparison (revision 82)
+
+On 2026-12-06, before searching, recorded the sampling and scoring protocol and SHA-256 of both working-tree files. The [frozen filter](../../tv_title_context_filter.py) had digest `2b13c0cc7064d1500397163a6890a793a78ab7a461d77eac19415d429f5f4ec2` and the [extension](../../tv_trailing_inclusion.py) had digest `63a8420115c5c7961f6c4b9118294dff848a68237ca9687b00c37c4b16148f97`.
+
+Sought up to four fresh English listings per group. For TVs, required a title naming the supplied remote or stand before the inclusion wording. For other items, sought titles naming a compatible TV and the item's own remote, prioritizing the same word order and allowing mixed or equivalent wording. Screened for repeated offers, prior examples and paraphrases. Used indexed listing headings and descriptions to judge the sold item and the referent of inclusion. The TV examples came from classified ads and the controls from retail listings. Assessments are AI readings of seller evidence without independent human review. Unclear cases had a separate category. Sealed eight distinct URLs, original titles, access dates and rationales before prediction (case file SHA-256 `9f198eadba9776b83e9f79e3f63cc9126ab05f38ccd2e1354d1de1689a40db47`). Verified all three digests and passed only the original titles to both functions under Python 3.12.4.
+
+| Assessed group | Cases | Frozen keeps | Extension keeps | Suppress to keep |
+| --- | ---: | ---: | ---: | ---: |
+| TV with included equipment | 4 | 0/4 | 3/4 | 3 |
+| Other item with its own remote | 4 | 2/4 | 3/4 | 1 |
+| Unclear | 0 | Undefined | Undefined | 0 |
+
+The three recovered TVs named a remote, a stand, or both. Both filters suppressed the remaining TV because a cable appeared before the included accessories. The fourth changed decision was a new false keep on a soundbar. The TV term identified a compatible display, while the included remote operated the soundbar. Two disc-player offers already passed the frozen filter through an earlier inclusion marker. Both filters suppressed the remaining lighting accessory. There were no keep-to-suppress changes. A keep admits an offer for further assessment.
+
+This purposive sample demonstrates a compatibility error and a bundle recovery on fresh offers. Its size, targeted wording and different sources across groups preclude estimating error prevalence or the net benefit on supplier traffic. Source records and per-listing predictions remain private. The extension remains experimental. Any tuning requires a separate development step and fresh evaluation.
+
+## Synthetic operator demo and public results (revision 83)
+
+The [walkthrough](../../README.md#try-the-offline-demo) uses three fictional monitor offers and two catalog references. It runs the existing manual shortlist, renders the operator form and uses the existing SQLite importer. The README reports the paired development results separately from the demo. No new quality evaluation or supplier pilot was run.
+
+Verified all three decisions in headless Chromium from the generated local HTML file, including save, reload and JSON download. All three browser exports passed SQLite import. Reimport of the first returned `Already imported` and the register contained exactly three decisions. A temporary copy containing only tracked and proposed project files generated the same HTML, refused to overwrite it, and passed all 39 offline tests.
+
+Publication check: the two TV filter files matched the raw-byte digests in revision 82. Git checkout line endings may vary. SHA-256 after replacing CRLF with LF is `2197b326bef51f379eccd51c59f8800e0382d5ef2b13c647e74d00ce04bb28d7` for the frozen filter and `60c0294644081a7dab8972dd680002bf37e7442d6b82f4c4e1f2ad194e69cedf` for the extension.
+
+Next proposed milestone: freeze the monitor shortlist and comparison protocol, obtain independent judgments on fresh offers, then report retrieval when the target is present, erroneous suggestions under verified absence, and unresolved cases with their denominators. A later supplier pilot requires an identifiable batch paired with its catalog.

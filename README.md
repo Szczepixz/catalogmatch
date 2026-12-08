@@ -1,28 +1,62 @@
 # CatalogMatch
 
-Supplier product matching with measured automation risk.
+CatalogMatch helps a catalog operator decide whether a supplier is offering the exact monitor variant in the catalog. A model code can retrieve a promising candidate even when its condition differs. The operator can inspect the original fields, record a match or leave the offer unresolved, and export the decision to a local SQLite register.
 
-**Status: data feasibility.** The offline ALASKA Monitor validator, diagnostic annotation ledger and bounded development catalog are implemented. A deterministic development ranking diagnostic has been run.
+## Try the offline demo
 
-CatalogMatch will map inconsistent supplier offers to exact variants in a reference catalog. It will compare inexpensive deterministic methods with retrieval and LLM approaches, automate decisions supported by evidence, and send ambiguous cases to human review.
+From the repository root, run these commands in PowerShell with Python 3.12. The first builds a self-contained HTML file using the Python standard library. The demo uses three fictional offers, the project's deterministic shortlist and the same review form used in development. It runs without a model download, API key or supplier data.
 
-## Problem and approach
+```powershell
+py -3.12 -m operator_demo review.html
+Start-Process ./review.html
+```
 
-Matching a similar description is not enough: capacity, pack size, model and other attributes may distinguish different sellable variants. The system must also recognize insufficient evidence and offers without an established catalog match.
+Start with **open-box**. The rule suggests reference A because both titles name the LX24. The supplier describes an open-box monitor and the catalog lists a new one. Select the condition field on both sides, choose **Nierozstrzygnięte** (unresolved), enter a reason and click **Zapisz decyzję** (save). The other two offers demonstrate a supported match and a missing model code.
 
-The first stage checks data fitness and compares lexical/rule matching with a current LLM baseline over retrieved candidates. More complex models and infrastructure are conditional on measured benefit.
+![The review form compares the open-box offer with a new catalog monitor. Both condition fields support the operator's unresolved decision.](docs/operator-review.png)
 
-## Demo and evaluation
+Use **Pobierz zapisaną decyzję (JSON)** to download the saved decision. With the JSON in the repository root, run the command below. Substitute the download path if you saved it elsewhere. The first import prints `Imported`. Repeating it prints `Already imported` and leaves one row in the register.
 
-The audited archive yields 16,662 records and 2,246 candidate source assignments after quarantine. These assignments still need identity review. In the bounded F2-D1 diagnostic, both variants ranked the annotated target first for 9/17 cross-host development queries and in the top three for 16/17, using the full 15-reference catalog. The identifier rule had no qualifying agreements across the 255 comparisons. The exposed, AI-assisted development pool contains queries for products present in the catalog. Automation policy remains unevaluated. See the [F2-D1 results](docs/plans/000-feasibility.md#f2-d1-development-ranking-results-revision-23-2026-11-18) and the [evaluation contract](docs/EVALUATION.md).
+```powershell
+py -3.12 -m operator_decision_import catalogmatch-open-box-decision.json review.html decisions.sqlite
+```
+
+## What happened when the correct product was missing?
+
+We compared title-based matching and a local Qwen3.5-4B model on 17 ALASKA Monitor development offers against a catalog of 15 references. Each offer was also evaluated with its target removed, leaving 14 references. An empty list was the correct response in that controlled-absence condition.
+
+| Method | Target ranked first when present | Correct empty list when absent |
+| --- | ---: | ---: |
+| Title-token similarity (Jaccard) | 9/17 | Ranking only |
+| Local Qwen3.5-4B, original instruction | 17/17 | 3/17 |
+| Same model, stricter evidence requirement | 9/17 | 17/17 |
+| Deterministic title-identifier rule | 15/17 | 17/17 |
+
+The original model suggested a wrong product in **14 of 17** absence cases. The stricter instruction removed those suggestions and also withheld eight correct matches. The title rule was designed after inspecting these development cases. On a subsequent four-query challenge it missed both confirmed present cases. The development labels include AI-assisted judgments. Automatic acceptance on supplier traffic remains unevaluated. [Ranking diagnostic](docs/plans/000-feasibility.md#f2-d1-development-ranking-results-revision-23-2026-11-18) · [Paired prompt comparison](docs/plans/000-feasibility.md#f3-paired-exact-evidence-prompt-experiment-revision-51) · [Title rule](docs/plans/000-feasibility.md#deterministic-title-identifier-baseline-revision-53) · [Fresh challenge](docs/plans/000-feasibility.md#fresh-challenge-review-reconciliation-revision-55)
+
+## How the prototype works
+
+- **Prepare the data.** The offline ALASKA loader preserves the original fields and flags conflicting source assignments. The annotation ledger records who judged each pair and keeps unresolved cases visible. [Data audit](docs/data-audit.md)
+- **Suggest candidates.** The manual shortlist compares complete model-like tokens in titles, preserves suffixes, and rejects conflicting structured identifiers. The operator can inspect the full catalog even when the shortlist is empty. [Shortlist implementation](title_review_shortlist.py)
+- **Record the decision.** The form saves selected references, source fields and rationale. The importer validates the export against the original review packet and rejects a conflicting replacement for an existing decision. [Decision importer](operator_decision_import.py)
+
+The next evaluation needs fresh offers with independently reviewed matches, absences and ambiguous cases. A supplier pilot also needs an identifiable offer batch and its corresponding catalog. The timed development pilot measured elapsed time across an interruption, so focused operator time remains unknown. [Current state](docs/STATE.md) · [Evaluation contract](docs/EVALUATION.md)
 
 ## Run locally
 
-From the repository root, use Python 3.12 (verified with 3.12.4 on Windows). Only the standard library is required. Supply your archive path using the acquisition recipe and expected SHA-256 in the [data audit](docs/data-audit.md).
+Run the offline software tests from the repository root with Python 3.12. They use synthetic inputs. The research replay commands below require separate data files.
+
+```powershell
+py -3.12 -m unittest discover -s tests -v
+```
+
+<details>
+<summary>Research replay commands and input requirements</summary>
+
+Supply your archive path using the acquisition recipe and expected SHA-256 in the [data audit](docs/data-audit.md).
 
 ```powershell
 py -3.12 -m alaska_monitor "path/to/monitor.tar.gz"
-py -3.12 -m unittest discover -s tests -v
 ```
 
 The CLI writes deterministic JSON to stdout. Exit 0 means structural inspection completed. Inspect the issues and quarantine sections even on success. Duplicate entries give the entity, record locator and total occurrences. Missing references are excluded from candidates. Exit 1 reports an unreadable, malformed or oversized input as a single JSON error. Redirect stdout to a private path to retain the report. The loader reads members in memory under the audit limits and preserves original attributes and ER rows for subsequent local review. Ordinary tests use synthetic archives.
@@ -79,27 +113,11 @@ py -3.12 -m development_baseline "path/to/monitor.tar.gz" "path/to/first-review.
 
 Exit 0 writes a deterministic UTF-8 JSON report with both rankings, target outcomes, aggregates and provenance. The output uses exclusive creation to protect existing files. Exit 1 emits a sanitized JSON error for invalid inputs or a failed write. Treat the report as private because it contains source locators and per-query results. To compare report bytes, rerun with a second new filename and the same inputs, working source files, Git provenance and Python/platform.
 
-## Project context
+</details>
 
-| Document | Purpose |
-| --- | --- |
-| [AGENTS.md](AGENTS.md) | Persistent working rules for every chat |
-| [Project brief](docs/PROJECT_BRIEF.md) | Product, scope, rationale, and roadmap |
-| [Decisions](docs/DECISIONS.md) | Accepted constraints, provisional choices, and open questions |
-| [Evaluation contract](docs/EVALUATION.md) | Identity semantics, datasets, baselines, metrics, and evidence |
-| [Workflow](docs/WORKFLOW.md) | Planning, implementation, review, and handoffs |
-| [Documentation policy](docs/DOCUMENTATION.md) | Documentation maintenance and versioning rules |
-| [Current state](docs/STATE.md) | Current stage and next action |
-| [Feasibility plan](docs/plans/000-feasibility.md) | Initial plan to refine before implementation |
-| [Plan template](docs/plans/TEMPLATE.md) | Template for later meaningful stages |
+## Project documentation
 
-## Intended product flow
+The [project brief](docs/PROJECT_BRIEF.md) defines the product scope. The [decision register](docs/DECISIONS.md) and [feasibility plan](docs/plans/000-feasibility.md) record the choice of methods, experiments and failures. A separate [TV listing experiment](docs/plans/000-feasibility.md#fresh-trailing-inclusion-listing-comparison-revision-82) shows how a compatibility mention can admit an accessory when searching for a television.
 
-Defined-format supplier input -> validated records -> candidate retrieval -> matching/evidence -> decision policy -> review or accepted mapping -> audit/export.
-
-Start locally with one category and text input. Prove data fitness and useful baselines before adding the API, UI, persistence, and operational hardening.
-
-## Development and AI assistance
-
-AI assistance was used to prepare the initial project documentation. The intended development process also uses AI for implementation drafts, tests and review. Generated output is not evidence of correctness: accepted changes and reported results require appropriate validation. Record actual experiments and meaningful failures, and update this description as work progresses. AI assistance also contributed to the loader, annotation ledger, bounded identity review and validator, deterministic ranking implementation and synthetic tests.
+AI assistance contributed to implementation, synthetic tests, documentation and development annotations. The evaluation records distinguish AI judgments, human review and unresolved cases. Research replay requires the original private inputs. The demo and offline software tests can be run from the repository alone.
 

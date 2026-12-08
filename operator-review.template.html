@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="pl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CatalogMatch · Decyzja operatora</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;max-width:1280px;padding:24px;background:#f2f5f4;color:#172e32;font:16px/1.5 "Segoe UI",sans-serif}header{font-weight:700;color:#126557;border-bottom:1px solid #becdc8;padding-bottom:12px}h1{font-size:30px;margin:18px 0}h2{font-size:18px;margin:0 0 8px}main{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:16px 0}section,fieldset{min-width:0;background:white;border:1px solid #ccd7d3;border-radius:8px;padding:14px}select,button,textarea{font:inherit;padding:6px;border:1px solid #859b93;border-radius:4px}select{max-width:100%}button{background:#145e50;color:white;padding:8px 18px;cursor:pointer}article{max-height:42vh;overflow:auto}article label{display:block;border-top:1px solid #e0e7e4;padding:7px;overflow-wrap:anywhere;white-space:pre-wrap}small{display:block;color:#46605b}textarea{display:block;width:100%;margin-bottom:8px}output{display:block;margin-top:8px;font-weight:600}@media(max-width:680px){main{grid-template-columns:1fr}body{padding:10px}}
+table{margin-top:16px;width:100%;border-collapse:collapse;background:white}td,th{text-align:left;padding:8px;border-bottom:1px solid #ccd7d3}thead{background:#e2ede9}</style>
+<header>CatalogMatch</header><h1>Porównanie ofert</h1>
+<label>Oferta dostawcy <select id="query"></select></label>
+<label>Referencja katalogowa <select id="ref"></select></label>
+<table aria-label="Porównanie parametrów"><thead><tr><th>Parametr</th><th>Oferta dostawcy</th><th>Referencja</th></tr></thead><tbody id="comparison"></tbody></table>
+<main><section><h2>Oferta dostawcy</h2><article id="left"></article></section><section><h2>Referencja</h2><article id="right"></article></section></main>
+<form><fieldset><legend>Decyzja operatora</legend><p>Zaznacz pola po obu stronach, które uzasadniają decyzję.</p>
+<label><input type="checkbox" id="pairMatch"> Ta referencja pasuje</label>
+<label><input type="checkbox" id="unresolved"> Nierozstrzygnięte</label><p id="summary"></p>
+<label><small>Uzasadnienie</small><textarea required id="reason" rows="2"></textarea></label>
+<button>Zapisz decyzję</button><output aria-live="polite" id="status"></output></fieldset></form><p><button id="download" type="button">Pobierz zapisaną decyzję (JSON)</button></p>
+<script type="application/json" id="packet">PACKET_JSON</script>
+<script>
+'use strict';
+const data=JSON.parse(document.querySelector('#packet').textContent);
+const byId=id=>document.getElementById(id);
+const query=byId('query'), ref=byId('ref'), form=document.querySelector('form');
+const key=()=> 'catalogmatch-operator-v1-'+data.version+'-'+query.value;
+const current=()=>data.cases[query.value];
+function fields(side,record,selected=[]){
+ const panel=byId(side);
+ panel.replaceChildren();
+ const priority=k=>k==='<page title>'?0:/model|part number|condition|mpn|bundle|quantity/i.test(k)?1:2;
+ for(const k of Object.keys(record).sort((a,b)=>priority(a)-priority(b))){
+  const label=document.createElement('label'), box=document.createElement('input'), name=document.createElement('strong');
+  box.type='checkbox';box.value=k;box.checked=selected.includes(k);name.textContent=k;
+  label.append(box,name,document.createTextNode('\n'+(typeof record[k]==='string'?record[k]:JSON.stringify(record[k]))));panel.append(label);
+ }
+}
+let drafts={}, inspected;
+const selected=id=>Array.from(byId(id).querySelectorAll('input:checked'),x=>x.value);
+function capture(){
+ drafts[inspected]={left:selected('left'),right:selected('right'),match:byId('pairMatch').checked};
+}
+function summarize(){
+ const letters=Object.keys(current().catalog).filter(k=>drafts[k]?.match);
+ byId('summary').textContent='Pasujące referencje: '+(letters.join(', ')||'brak');
+}
+function attribute(record,key){
+ const raw=record[key];
+ if(typeof raw==='string' && raw.trim() && raw.trim()!=='Item type:'){
+  return {field:key,value:raw};
+ }
+ if(key==='response time'){
+  const title=record['<page title>']??'';
+  const times=[...title.matchAll(/\b(\d+(?:[.,]\d+)?)\s*ms\b/gi)];
+  if(times.length===1)return {field:'<page title>',value:times[0][1]+' ms'};
+ }
+ return {field:null,value:null};
+}
+function comparisonFor(letter){
+ return Object.fromEntries(['response time','condition'].map(key=>[key,{
+  offer:attribute(current().offer,key),reference:attribute(current().catalog[letter],key)
+ }]));
+}
+function snapshots(letters){
+ return Object.fromEntries(letters.map(letter=>[letter,comparisonFor(letter)]));
+}
+function showComparison(){
+ const body=byId('comparison');
+ body.replaceChildren();
+ for(const [key,pair] of Object.entries(comparisonFor(inspected))){
+  const row=body.insertRow();
+  row.insertCell().textContent=key==='condition'?'Stan produktu':'Czas reakcji';
+  for(const entry of [pair.offer,pair.reference]){
+   const cell=row.insertCell();
+   cell.textContent=entry.value??'Brak informacji';
+   if(key==='condition' && /^New:/i.test(entry.value))cell.textContent='Nowy';
+   if(entry.field){
+    const source=document.createElement('small');
+    source.textContent=entry.field;
+    cell.append(source);
+   }
+  }
+ }
+}
+function compare(){
+ inspected=ref.value;
+ showComparison();
+ const draft=drafts[inspected];
+ fields('left',current().offer,draft?.left);
+ fields('right',current().catalog[inspected],draft?.right);
+ byId('pairMatch').checked=Boolean(draft?.match);
+ summarize();
+}
+function openCase(){
+ ref.replaceChildren();
+ for(const letter of [...current().suggestions,...Object.keys(current().catalog).filter(k=>!current().suggestions.includes(k))]){
+  ref.add(new Option(letter+(current().suggestions.includes(letter)?' · sugestia':' · pozostały katalog'),letter));
+ }
+ let saved;
+ try{saved=JSON.parse(localStorage.getItem(key()));byId('status').textContent=saved?'Odczytano zapisaną decyzję.':''}
+ catch{byId('status').textContent='Odczyt lokalny niedostępny.'}
+ if(saved)ref.value=saved.inspected;
+ drafts=saved?.drafts??{};
+ if(saved && !saved.drafts)drafts[saved.inspected]={left:saved.left,right:saved.right,match:saved.action==='match'};
+ byId('unresolved').checked=saved?.action==='unresolved';
+ byId('reason').value=saved?.reason??'';
+ compare();
+}
+for(const q of Object.keys(data.cases))query.add(new Option(q,q));
+query.onchange=openCase;
+ref.onchange=()=>{capture();compare();byId('status').textContent=''};
+byId('pairMatch').onchange=()=>{
+ if(byId('pairMatch').checked)byId('unresolved').checked=false;
+ capture();summarize();
+};
+byId('unresolved').onchange=()=>{
+ if(byId('unresolved').checked){
+  byId('pairMatch').checked=false;
+  for(const entry of Object.values(drafts))entry.match=false;
+  summarize();
+ }
+};
+form.onsubmit=e=>{
+ e.preventDefault();capture();
+ const references=Object.keys(current().catalog).filter(k=>drafts[k]?.match);
+ const unresolved=byId('unresolved').checked;
+ const reason=byId('reason').value.trim();
+ if(!references.length&&!unresolved){byId('status').textContent='Wskaż pasującą referencję lub wybierz Nierozstrzygnięte.';return}
+ for(const letter of unresolved?[inspected]:references){
+  if(!drafts[letter].left.length||!drafts[letter].right.length||!reason){
+   byId('status').textContent='Zaznacz pola po obu stronach dla referencji '+letter+' i wpisz uzasadnienie.';return;
+  }
+ }
+ try{localStorage.setItem(key(),JSON.stringify({query:query.value,action:unresolved?'unresolved':'match',references,inspected,drafts,reason,comparisons:snapshots([...new Set([...references,inspected])])}));byId('status').textContent='Zapisano decyzję w tej przeglądarce.'}
+ catch{byId('status').textContent='Nie udało się zapisać decyzji.'}
+};
+byId('download').onclick=()=>{
+ try{
+  const saved=JSON.parse(localStorage.getItem(key()));
+  if(!saved){byId('status').textContent='Najpierw zapisz decyzję.';return}
+  const references=saved.references??(saved.reference?[saved.reference]:[]);
+  const result={format:'catalogmatch-decision-v1',packet:data.version,query:query.value,
+   action:saved.action,references,inspected:saved.inspected,reason:saved.reason,
+   evidence:saved.drafts??{[saved.inspected]:{left:saved.left,right:saved.right}},
+   comparisons:saved.comparisons??snapshots([...new Set([...references,saved.inspected])]),
+   catalog_ids:current().catalog_ids};
+  const link=document.createElement('a');
+  link.href=URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:'application/json'}));
+  link.download='catalogmatch-'+query.value+'-decision.json';link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+ }catch{byId('status').textContent='Nie udało się pobrać zapisanej decyzji.'}
+};
+openCase();
+</script></html>
