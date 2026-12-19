@@ -36,6 +36,22 @@ An explicit additional package on one side with unresolved compatibility on the 
 
 The original v1 was fixed before the ALASKA pilot; v1.1 was approved after diagnostic review, before final split/test construction. The interpretation of ordinary cable lists distinguishes a specification inventory from an offered extra bundle. [Pilot evidence and limitations](data-audit.md#alaska-monitor-final-inspection-2026-11-01) constrain its use. Pilot AI labels are not an independent final test set. The coverage amendment is a policy decision, not measured evidence of improved matching quality.
 
+## Review by evaluation purpose
+
+Owner-approved on 2026-12-13 under [D18](DECISIONS.md). Choose the level before inspecting results. These rules cover experimental reference evidence. Operator review, D15 eligibility, D17 identity, split protections and release criteria remain separate.
+
+| Purpose | Evidence and review | What the result supports |
+| --- | --- | --- |
+| Development diagnostics | Reuse versioned development evidence across iterations. Check deterministic behavior and whether the methods can differ before commissioning labels. AI may investigate concrete failures directly. | Regression checks, workload and failure mechanisms on the observed inputs |
+| Comparative development | Fix the question, cohort, methods, controls, denominators and evidence procedure. Use source-backed AI-assisted judgments. Independent human spot checks are optional. | Paired exploratory evidence within the stated coverage and selection limits |
+| Final quality validation | Keep the product-disjoint test sealed during development. Require independent human verification of the reference judgments used for final quality claims, blinded to system outputs and prior AI suggestions. Freeze evidence and evaluation rules before scoring. | Only claims supported by the approved test design, coverage and uncertainty |
+
+For development, check changed lists, earlier confirmed equivalents, confusing variants and a control sample of possible misses when relevant. If the changed rule never applies or both outputs are identical, an incremental comparison can stop without exhaustive annotation. Do not equate this with measured correctness. To assess misses, seek evidence independently of returned candidates. Record selection, prior exposure and the unassessed population. Candidate-only judgments cannot estimate catalog-wide recall or prove absence.
+
+Retain stable source keys, policy version, date, origin, source locators, material evidence, conflicts and rationale per reviewed case. Separate original human responses, AI-assisted judgments and later corrections. An unreviewed pair has no label. Use `insufficient_evidence` for examined but unresolved cases. Preserve defensible uncertainty without requesting routine adjudication. Keep judgments out of inference. A matching model cannot be its own sole judge.
+
+For a prospective comparison, freeze the reference before replay. If predictions inform case selection or the assessor has seen outputs, seal predictions before joining evidence and report the analysis as exploratory. Reused development labels and retrospective findings stay outside the final test. An optional audit covers only the cases actually checked.
+
 ## Dataset requirements
 Record source URL/version, acquisition date, license/terms, permitted local use and redistribution, transformation rules, hashes, category coverage, and label origin. Distinguish benchmark labels, human review, model-assisted suggestions, and generated fixtures.
 

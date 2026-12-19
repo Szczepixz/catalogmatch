@@ -32,6 +32,7 @@ Use [project brief](docs/PROJECT_BRIEF.md) for scope, [decisions](docs/DECISIONS
 ## Evaluation and data integrity
 - Follow [EVALUATION.md](docs/EVALUATION.md). Never tune on the final test set or treat a model's own confidence as measured correctness.
 - Keep `same variant`, `different variant`, and `insufficient evidence` distinct. Similarity is not identity; missing candidates do not prove catalog absence.
+- Apply the [review policy](docs/EVALUATION.md#review-by-evaluation-purpose). Reuse development evidence, check whether methods can differ and perform targeted source-backed AI review autonomously. Reserve mandatory independent human reference review for final quality validation.
 - Label generated fixtures, synthetic examples, and model-assisted annotations honestly. Model output alone is not gold ground truth.
 - Preserve provenance and check dataset usage/redistribution terms. Do not expose secrets, private supplier data, raw provider responses, or restricted datasets in public artifacts.
 - Paid calls and resource budgets must be explicitly authorized; an estimated project budget is not authorization. Apply run limits and keep ordinary tests offline.
