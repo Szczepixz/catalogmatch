@@ -1,8 +1,8 @@
 # Current state
 
-Updated: 2026-12-19
+Updated: 2026-12-20
 
-**Next action:** [Stage 001, M1](plans/001-monitor-workflow.md) compares simulated acceptance and review decisions on the existing paired development inputs. Then complete one local CSV-to-export workflow. The [offline demo](../README.md#try-the-offline-demo) remains review-only.
+**Next action:** [M1](plans/001-monitor-workflow.md#handoff) has verified inputs and a tested [synthetic simulator](../README.md#run-locally). Reproduce the historical counts and finish the offline comparison report. [M1.1](plans/001-monitor-workflow.md#m11--compare-local-model-sizes) adds one local 27B versus 4B experiment on the RTX 3090. M2 proceeds with the CSV-to-export workflow regardless of the result. The [offline demo](../README.md#try-the-offline-demo) remains review-only.
 
 **Decision:** [Stage 000 closed with limitations](plans/000-feasibility.md#acer-part-audit-and-f4-decision-revision-132). Keep monitors and match against a supplied catalog of sellable variants. Acer sheets support review. EPA records describe certifications. The feasibility plan preserves earlier experiments and negative results.
 

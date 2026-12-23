@@ -40,9 +40,21 @@ The original model suggested a wrong product in **14 of 17** absence cases. The 
 - **Suggest candidates.** The manual shortlist compares complete model-like tokens in titles, preserves suffixes, and rejects conflicting structured identifiers. The operator can inspect the full catalog even when the shortlist is empty. [Shortlist implementation](title_review_shortlist.py)
 - **Record the decision.** The form saves selected references, source fields and rationale. The importer validates the export against the original review packet and rejects a conflicting replacement for an existing decision. [Decision importer](operator_decision_import.py)
 
-The [next stage](docs/plans/001-monitor-workflow.md) will simulate acceptance and review decisions on existing development results, then connect CSV import to decision export. The [Acer audit](docs/plans/000-feasibility.md#acer-part-audit-and-f4-decision-revision-132) supports using manufacturer pages as supplementary evidence. A supplier pilot still needs an offer batch and its corresponding catalog. Final quality validation needs independently reviewed matches, absences and ambiguous cases. An interruption left focused operator time unmeasured. [Current state](docs/STATE.md) · [Evaluation contract](docs/EVALUATION.md)
+The [next stage](docs/plans/001-monitor-workflow.md) will simulate acceptance and review decisions, compare local 4B and 27B models on the same development cases, then connect CSV import to decision export. The demo and offline tests require no GPU.
+
+The [Acer audit](docs/plans/000-feasibility.md#acer-part-audit-and-f4-decision-revision-132) supports using manufacturer pages as supplementary evidence. A supplier pilot still needs an offer batch and its corresponding catalog. Final quality validation needs independently reviewed matches, absences and ambiguous cases. An interruption left focused operator time unmeasured. [Current state](docs/STATE.md) · [Evaluation contract](docs/EVALUATION.md)
 
 ## Run locally
+
+To try the decision simulator, run the synthetic example with Python 3.12 from the repository root.
+
+```powershell
+py -3.12 -m decision_simulation --synthetic
+```
+
+The [simulator](decision_simulation.py) prints JSON for three fictional offers, each with its target present and removed. All suggestions are invented. The command runs no model and saves no decisions. It simulates accepting the first choice of a valid list. Empty lists, invalid outputs and failed attempts go to review. The `review_all` control sends every offer to review.
+
+For example, the synthetic `present.original` results include two acceptances and one review. One acceptance is wrong even though the correct product appears second. Coverage is 2/3 and error among accepted is 1/2. For absent products, the false acceptance rate uses all absence cases. A JSON `null` marks an undefined or inapplicable metric, including error when nothing was accepted.
 
 Run the offline software tests from the repository root with Python 3.12. They use synthetic inputs. The research replay commands below require separate data files.
 

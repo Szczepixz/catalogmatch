@@ -1,7 +1,7 @@
 # Stage 001: evaluated monitor review workflow
 
-- Revision: 1, 2026-12-19
-- Status: ready for M1
+- Revision: 4, 2026-12-20
+- Status: M1 in progress, synthetic simulation complete, historical comparison pending
 - Goal: process a batch against a supplied catalog, explain which offers require review and measure what would happen if suggestions were accepted.
 
 ## Direction
@@ -10,7 +10,7 @@
 
 Use one outcome and one evidence summary per milestone. Stop at each decision below. Reopen a data or algorithm question only if its answer could change the next decision.
 
-## M1 — Compare decision outcomes offline (ready)
+## M1 — Compare decision outcomes offline
 
 **Deliverable.** One reproducible offline report and a small tested evaluator. Use explicit input paths for private research files and synthetic examples for the public command. Keep labels separate from inference. Do not collect another batch or tune the methods.
 
@@ -21,7 +21,24 @@ Use one outcome and one evidence summary per milestone. Stop at each decision be
 
 **Acceptance and stop.** Verify counts independently from the keyed attempts. Test a wrong first choice, controlled absence, abstention, malformed output, mismatched input and zero acceptances. Run the [offline tests](../../README.md#run-locally), repeat the report with identical inputs and inspect the diff. Publish aggregates and limitations only. Record one recommendation for M2. If historical inputs fail verification, keep the affected comparison unavailable and proceed with the synthetic review workflow. Do not substitute invented outputs or start a new source search.
 
-## M2 — Complete the local batch workflow (draft, after M1)
+## M1.1 — Compare local model sizes
+
+**Status and question.** Planned after M1. Can [Qwen3.5-27B](https://huggingface.co/Qwen/Qwen3.5-27B) recover correct first choices lost by the strict 4B prompt without increasing wrong acceptances? Also check whether the original prompt makes fewer wrong suggestions on absent products while retaining present hits. Use the existing RTX 3090 for this single development experiment. The application and ordinary tests stay GPU-independent.
+
+**Fixed comparison.** Use M1's verified 17 offers in both catalog conditions, with the [original](../data/f3-development-request.json) and [strict](../data/f3-exact-evidence-prompt.txt) instructions. Keep input fields, candidate letters and order, JSON validation against the available letters, temperature 0, seed 43, thinking off and the 80-token output cap identical. Change only the model alias in each request. Preserve the 4B configuration file. Use the same frozen request order for both models.
+
+| Model | Development requests | Purpose |
+| --- | ---: | --- |
+| [Qwen3.5-27B Q4_K_M](https://huggingface.co/unsloth/Qwen3.5-27B-GGUF/blob/main/Qwen3.5-27B-Q4_K_M.gguf) | 17 × 2 conditions × 2 prompts = 68 | One attempt per case and prompt |
+| Qwen3.5-4B Q4_K_M | Up to 68 additional requests | Optional replay on the same GPU for direct performance comparison |
+
+**Run limits and checks.** The owner approved adding M1.1 to the plan. This revision schedules no download or inference. Before execution, confirm the local resource budget, model terms and exact artifacts. Pin hashes of weights, runtime, templates, settings and inputs. Verify that every rendered request fits the 2,048-token context with its output reserve. Check JSON output and memory with one synthetic warm-up per loaded model, outside the 136-request development ceiling. Run one model at a time, sequentially, with loopback only and verified outbound isolation. Keep private data local. No retries, paid calls, remote fallback, prompt tuning, other models or F1-S access.
+
+**Report and stop.** Seal predictions before grading. Use the M1 evaluator and deterministic control. For each prompt and condition, report paired gains and losses against the saved 4B outputs, simulated errors, coverage, reviews, invalid outputs and failures. Report p50/p95 latency, throughput and peak observed VRAM with sampling interval, device, driver, runtime and GPU offload settings. Separate startup and warm-up. Compare speed only across matched runs on the 3090. Keep any replay differences separate from the historical results.
+
+Record whether the larger model merits testing on fresh development products. These 17 exposed offers cannot establish a release threshold. If inputs, resources or isolation cannot be verified, record the limitation and skip the affected run. Move to M2 regardless of outcome, with no automatic acceptance or further model search.
+
+## M2 — Complete the local batch workflow (draft, after M1.1 or a documented skip)
 
 Use one documented CSV schema for offers and catalog entries, stable IDs and preserved raw fields. Reuse [shortlisting](../../title_review_shortlist.py), [review](../../operator_demo.py) with full-catalog fallback and [decision import](../../operator_decision_import.py). Deliver batch import, suggestions, explicit unresolved decisions, persistence and export. Keep real actions review-only until M3. Retain the existing demo. Obtain owner approval for public contract changes before implementation.
 
@@ -35,6 +52,18 @@ With those inputs, agree the split and acceptance criteria before dependent work
 
 ## Handoff
 
-Start M1 with the paired input checks. At planning time the revision 51 request manifest and grading file and revision 53 freeze and prediction file matched their published hashes. Each output set contains 34 entries. Per-request reconciliation, policy simulation and implementation remain pending.
+**M1 step 1 (revision 3).** The [offline loader](../../development_replay.py) takes explicit directory paths for R45 frozen requests, R46 results, R47 absence freeze, R48 reviewed absence, R49 results, R51 freeze and results, and R53 title predictions. It returns private targets by original request filename and attempts by condition and filename. Keep these mappings local. Two loads returned identical results. All 17 distinct queries retained their offer and ordered catalog after removing only the keyed target (15 to 14 letters). The strict requests changed only the system instruction. All 68 saved completions matched their grades and had unique response IDs. All 34 rule predictions matched the expected keys and catalog order.
 
-Planning checks covered the [audit index](000-feasibility.md#acer-part-audit-and-f4-decision-revision-132), local links and anchors, scoped diffs and whitespace. No application changes or new quality evaluation in this handoff.
+Checked the published SHA-256 seals and independently reconciled all 255 archived judgments (17 same, 238 different) to the removals. The original present run had a local checksum index covering the grades and 17 responses. Its digest is first pinned here as `R46_INDEX`. There is no earlier published seal for that index. The target key agrees with R47 and R48, and R51 records the prior top-one outcomes. This corroborates the results but cannot independently authenticate the original response bytes at run time.
+
+Four [synthetic checks](../../tests/test_development_replay.py) and all 73 offline tests passed at revision 3.
+
+**M1 evaluator and synthetic example (revision 4).** The [evaluator](../../decision_simulation.py) accepts the two mappings from `load_frozen`. It requires paired attempts and an ordered removal of just the target. Missing attempts stop evaluation. An explicit `content=None` records a failed prompt attempt. An empty candidate array is an abstention. Any invalid entry invalidates the entire list. Each of these three recorded outcomes sends the offer to review. A valid nonempty list contributes only its first choice to simulated acceptance. The review-all control makes no predictions.
+
+The [synthetic command](../../README.md#run-locally) uses invented outputs for three paired offers. The two conditions have separate denominators. Each prompt's `vs_rule` counts newly correct, lost correct and newly wrong first choices on the same queries. An abstention on a known absence counts as review, never as a correct acceptance. There is no live coverage estimate or release threshold.
+
+All nine [simulator tests](../../tests/test_decision_simulation.py) and the full 82-test offline suite passed. Two CLI runs produced byte-identical JSON. Checked correct, wrong and review counts against expected outcomes for all eight rows. These checks cover software behavior only.
+
+**Next action.** Complete M1 steps 2–4 on the verified private inputs. Reproduce the published ranking and abstention counts before interpreting the simulation. Cross-check the historical aggregates independently, document timing and cost limits, inspect the separate challenge evidence and record one M2 recommendation. Historical simulation, the reproducible comparison report and the M1 stop decision remain pending. No new inference or changes to the operator workflow.
+
+Revision 1 verified the [audit index](000-feasibility.md#acer-part-audit-and-f4-decision-revision-132). Revision 2 added M1.1 after the owner confirmed the RTX 3090 upgrade. The local driver reported 24 GiB of VRAM. Checked the protocol against the saved configuration, reviewed the documentation diff and verified relative links, anchors and whitespace. Model fit, throughput and quality remain unmeasured on this GPU.
