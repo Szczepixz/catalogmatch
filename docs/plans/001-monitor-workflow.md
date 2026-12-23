@@ -1,7 +1,7 @@
 # Stage 001: evaluated monitor review workflow
 
-- Revision: 7, 2026-12-23
-- Status: M1 complete, M1.1 requests frozen, execution pending
+- Revision: 8, 2026-12-23
+- Status: M1 complete, M1.1 runner prepared, live checks pending
 - Goal: process a batch against a supplied catalog, explain which offers require review and measure what would happen if suggestions were accepted.
 
 ## Direction
@@ -70,6 +70,29 @@ py -3.12 -m model_comparison_freeze --r45 "path/to/frozen-requests" --r48 "path/
 - **Isolation.** Read-only Windows checks found the firewall service running, all profiles enabled, local rules permitted and port 18846 free. All profiles defaulted to allowing outbound traffic. No active outbound block for the server or dedicated client was found. Isolation is unverified. No rules were changed. Before serving private requests, verify temporary outbound blocks for both processes, the client probe and ownership of the loopback-only listener. Remove temporary rules on exit. Stop if checks fail.
 - **Validation.** Independently checked all 136 file digests, frozen inputs, alias-only byte changes, pair order, condition counts, render digests and context bounds. Five [synthetic tests](../../tests/test_model_comparison_freeze.py) and all 90 offline tests passed. No server, generation, warm-up, new predictions or quality evaluation in this step.
 
+### M1.1 launcher and monitoring (revision 8)
+
+The [Windows launcher](../../run_model_comparison.ps1) runs one selected model at a time. From the repository root, use Windows PowerShell with Python 3.12 and the private inputs from revision 7. Replace the paths with the actual locations. The default `Check` mode verifies the manifest, the selected 68 bodies, weights, runtime and GPU sampler. It makes no firewall changes and starts no server.
+
+```powershell
+powershell.exe -NoProfile -File .\run_model_comparison.ps1 -Mode Check -Tag 27b -Freeze "path/to/private-freeze" -Runtime "path/to/b12774-cuda12.4" -Model "path/to/Qwen3.5-27B-Q4_K_M.gguf"
+```
+
+For 4B use `-Tag 4b` and the matching file. After explicit authorization only, replace `Check` with the selected live mode and append `-AllowTemporaryFirewall -Output "path/to/new-private-directory"`. Use a non-administrator session. Keep all logs, telemetry, run seals and responses private.
+
+| Mode | Work per invocation |
+| --- | --- |
+| Warmup | One synthetic JSON completion, with no development messages sent. Stop and unload. |
+| Measure | One synthetic warm-up on load. Verify the [live template](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md) against all frozen renders. Send the 68 frozen bodies sequentially, without retries. Stop and unload. |
+
+Each separate live invocation loads the selected model again. Count a standalone warm-up and the warm-up in a later measured session separately in the authorized budget. The [client](../../model_comparison_run.py) uses a fresh loopback credential and no proxy, validates model identity and usage, and stores ungraded outputs. It exclusively creates a per-model start marker in the original freeze directory before measurement and records each attempt before dispatch. Preserve these markers. A failed or interrupted run has no valid completion seal. Do not retry it by recreating the freeze. Verify the printed SHA-256 against `seal.json` and all linked hashes before grading.
+
+**Isolation.** Only the [temporary firewall helper](../../comparison_firewall.ps1) requests elevation. It checks port availability, creates two [outbound blocks](https://learn.microsoft.com/en-us/powershell/module/netsecurity/new-netfirewallrule) outside loopback for the server and dedicated Python executable, then checks the active profiles, paths and address filters. The client checks the listener PID, IPv4/IPv6 probes and rules before warm-up, before private rendering and before and after the batch. IPv6 route absence alone cannot establish blocking. Checks are point-in-time. On exit the helper removes its two named rules. If cleanup is unconfirmed, stop and inspect the printed rule ID before continuing. Reject results from sessions with failed isolation or cleanup.
+
+**Telemetry.** The [sampler](../../comparison_gpu.py) uses [nvidia-smi](https://docs.nvidia.com/deploy/nvidia-smi/index.html) with a 200 ms target. It records device and driver, memory and utilization, and separates startup, synthetic warm-up and measured batch timings. Peak sampled memory is device-wide and includes unrelated activity. The seal includes sample counts and maximum gaps. A short phase can have no samples. Lost or stale telemetry stops dispatch. Record actual offload from the private server log when available. The frozen settings request full GPU offload.
+
+**Validation.** Both real `Check` invocations passed with 68 inputs each and six GPU samples each. Windows PowerShell required read access outside the sandbox for its execution policy. The 12 [synthetic client and telemetry tests](../../tests/test_model_comparison_run.py) and all 102 Python tests passed. Four [PowerShell tests](../../tests/test_comparison_firewall.ps1) exercised simulated rule setup, partial failure, altered scope and occupied port without changing system rules. Run them separately with `& .\tests\test_comparison_firewall.ps1` from non-elevated PowerShell. No elevation for firewall changes, live server, inference, measured VRAM peak or graded results in this step.
+
 ## M2 — Complete the local batch workflow (draft, after M1.1 or a documented skip)
 
 Use one documented CSV schema for offers and catalog entries, stable IDs and preserved raw fields. Reuse [shortlisting](../../title_review_shortlist.py), [review](../../operator_demo.py) with full-catalog fallback and [decision import](../../operator_decision_import.py). Deliver batch import, suggestions, explicit unresolved decisions, persistence and export. Keep real actions review-only until M3. Retain the existing demo. Obtain owner approval for public contract changes before implementation.
@@ -100,6 +123,6 @@ All nine [simulator tests](../../tests/test_decision_simulation.py) and the full
 
 All seven replay tests and the full 85-test offline suite passed. Checked all five report tables against the CLI output, verified its LF-normalized SHA-256, reviewed the diff and checked local links and anchors. The R46 provenance limitation recorded above still applies.
 
-**Next action.** The [request freeze](#m11-request-freeze-revision-7) is complete. Confirm the local execution budget, optional 4B replay and temporary firewall changes. Prepare the isolated runner and synthetic checks. Before dispatch, recheck all seals, server rendering, GPU fit and active network isolation. No inference, download, F1-S access or operator workflow change occurred.
+**Next action.** The [launcher](#m11-launcher-and-monitoring-revision-8) is prepared. Confirm the local budget, model selection and temporary firewall changes before the first live synthetic check. Verify isolation, cleanup and GPU fit before authorizing a measured session. The 4B replay remains optional. No inference, download, F1-S access or operator workflow change occurred.
 
 Revision 1 verified the [audit index](000-feasibility.md#acer-part-audit-and-f4-decision-revision-132). Revision 2 added M1.1 after the owner confirmed the RTX 3090 upgrade. The local driver reported 24 GiB of VRAM. Checked the protocol against the saved configuration, reviewed the documentation diff and verified relative links, anchors and whitespace. Model fit, throughput and quality remain unmeasured on this GPU.

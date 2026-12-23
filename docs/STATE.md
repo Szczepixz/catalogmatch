@@ -2,7 +2,7 @@
 
 Updated: 2026-12-23
 
-**Next action:** [M1.1 requests are frozen](plans/001-monitor-workflow.md#m11-request-freeze-revision-7) for both models. Confirm the execution budget, optional 4B replay and temporary firewall changes before running. Live isolation, rendering and GPU fit remain unverified. No inference has started. [M1](m1-decision-simulation.md) keeps the deterministic shortlist and operator approval for M2.
+**Next action:** The [M1.1 launcher](plans/001-monitor-workflow.md#m11-launcher-and-monitoring-revision-8) passed file and GPU checks for both models. Confirm the budget, selected models and temporary firewall changes before live synthetic checks. Actual isolation, rendering and GPU fit remain unverified. No inference has started. [M1](m1-decision-simulation.md) keeps the deterministic shortlist and operator approval for M2.
 
 **Decision:** [Stage 000 closed with limitations](plans/000-feasibility.md#acer-part-audit-and-f4-decision-revision-132). Keep monitors and match against a supplied catalog of sellable variants. Acer sheets support review. EPA records describe certifications. The feasibility plan preserves earlier experiments and negative results.
 
