@@ -1,9 +1,14 @@
-"""Verify the frozen ALASKA Monitor development comparison without running inference."""
+"""Replay the frozen ALASKA Monitor development comparison without running inference."""
 
+import argparse
 import hashlib
 import json
+from math import ceil, fsum
 from pathlib import Path
 from string import ascii_uppercase
+import sys
+
+from decision_simulation import evaluate
 
 
 # Stage 000 seals. R46 had a local checksum index only, first pinned in Stage 001.
@@ -149,3 +154,53 @@ def load_frozen(*, r45: Path, r46: Path, r47: Path, r48: Path, r49: Path,
                 )
             attempts[condition, name] = attempt
     return targets, attempts
+
+
+def request_timing(seconds):
+    """Summarize recorded sequential requests using nearest-rank percentiles."""
+    ordered = sorted(seconds)
+    if not ordered:
+        return None
+    total = fsum(ordered)
+    n = len(ordered)
+    return {
+        "requests": n,
+        "total_seconds": round(total, 3),
+        "p50_seconds": round(ordered[ceil(n * 0.50) - 1], 3),
+        "p95_seconds": round(ordered[ceil(n * 0.95) - 1], 3),
+        "requests_per_second": round(n / total, 3) if total else None,
+    }
+
+
+def replay_report(targets, attempts):
+    conditions = evaluate(targets, attempts)
+    for condition, results in conditions.items():
+        for method in ("original", "strict"):
+            results[method]["recorded_requests"] = request_timing(
+                attempts[condition, key][method]["seconds"] for key in targets
+            )
+    return {
+        "source": "ALASKA Monitor development, R45-R53",
+        "simulation_only": True,
+        "distinct_targets": len(set(targets.values())),
+        "conditions": conditions,
+    }
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    for option in ("r45", "r46", "r47", "r48", "r49", "r51-freeze", "r51-results", "r53"):
+        parser.add_argument("--" + option, required=True, type=Path, metavar="DIR")
+    paths = vars(parser.parse_args(argv))
+    try:
+        report = replay_report(*load_frozen(**paths))
+        output = json.dumps(report, indent=2, allow_nan=False)
+    except (OSError, ValueError, KeyError, TypeError, IndexError):
+        print("Comparison unavailable. Check the frozen inputs and checksums.", file=sys.stderr)
+        return 1
+    print(output)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

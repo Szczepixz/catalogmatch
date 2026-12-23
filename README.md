@@ -40,7 +40,7 @@ The original model suggested a wrong product in **14 of 17** absence cases. The 
 - **Suggest candidates.** The manual shortlist compares complete model-like tokens in titles, preserves suffixes, and rejects conflicting structured identifiers. The operator can inspect the full catalog even when the shortlist is empty. [Shortlist implementation](title_review_shortlist.py)
 - **Record the decision.** The form saves selected references, source fields and rationale. The importer validates the export against the original review packet and rejects a conflicting replacement for an existing decision. [Decision importer](operator_decision_import.py)
 
-The [next stage](docs/plans/001-monitor-workflow.md) will simulate acceptance and review decisions, compare local 4B and 27B models on the same development cases, then connect CSV import to decision export. The demo and offline tests require no GPU.
+The [offline decision simulation](docs/m1-decision-simulation.md) found that the strict prompt recovered one correct match missed by the rule but lost seven of its hits. The prototype keeps operator approval for every offer. The [stage plan](docs/plans/001-monitor-workflow.md) covers a separate local 4B and 27B comparison and the CSV-to-export workflow. The demo and offline tests require no GPU.
 
 The [Acer audit](docs/plans/000-feasibility.md#acer-part-audit-and-f4-decision-revision-132) supports using manufacturer pages as supplementary evidence. A supplier pilot still needs an offer batch and its corresponding catalog. Final quality validation needs independently reviewed matches, absences and ambiguous cases. An interruption left focused operator time unmeasured. [Current state](docs/STATE.md) · [Evaluation contract](docs/EVALUATION.md)
 

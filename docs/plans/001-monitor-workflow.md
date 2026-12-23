@@ -1,7 +1,7 @@
 # Stage 001: evaluated monitor review workflow
 
-- Revision: 4, 2026-12-20
-- Status: M1 in progress, synthetic simulation complete, historical comparison pending
+- Revision: 5, 2026-12-23
+- Status: M1 complete, M1.1 planned
 - Goal: process a batch against a supplied catalog, explain which offers require review and measure what would happen if suggestions were accepted.
 
 ## Direction
@@ -11,6 +11,8 @@
 Use one outcome and one evidence summary per milestone. Stop at each decision below. Reopen a data or algorithm question only if its answer could change the next decision.
 
 ## M1 — Compare decision outcomes offline
+
+**Outcome.** The [decision report](../m1-decision-simulation.md) supports keeping the deterministic shortlist, full-catalog fallback and operator approval for M2. No hybrid experiment or automatic acceptance threshold is justified by these exposed cases.
 
 **Deliverable.** One reproducible offline report and a small tested evaluator. Use explicit input paths for private research files and synthetic examples for the public command. Keep labels separate from inference. Do not collect another batch or tune the methods.
 
@@ -64,6 +66,10 @@ The [synthetic command](../../README.md#run-locally) uses invented outputs for t
 
 All nine [simulator tests](../../tests/test_decision_simulation.py) and the full 82-test offline suite passed. Two CLI runs produced byte-identical JSON. Checked correct, wrong and review counts against expected outcomes for all eight rows. These checks cover software behavior only.
 
-**Next action.** Complete M1 steps 2–4 on the verified private inputs. Reproduce the published ranking and abstention counts before interpreting the simulation. Cross-check the historical aggregates independently, document timing and cost limits, inspect the separate challenge evidence and record one M2 recommendation. Historical simulation, the reproducible comparison report and the M1 stop decision remain pending. No new inference or changes to the operator workflow.
+**M1 completion (revision 5).** Reverified all 17 paired offers and reproduced the published ranking and abstention counts before simulation. Two runs of the [historical command](../m1-decision-simulation.md#reproduction) produced identical JSON. A separate calculation joined R48 removal keys directly to saved completions and rule predictions. It confirmed the eight decision rows, paired changes and four timing summaries. Reviewed the separate fresh and competing-reference findings without pooling unresolved labels. The historical GPU and total local cost remain unknown.
+
+All seven replay tests and the full 85-test offline suite passed. Checked all five report tables against the CLI output, verified its LF-normalized SHA-256, reviewed the diff and checked local links and anchors. The R46 provenance limitation recorded above still applies.
+
+**Next action.** Stop at M1. M1.1 remains a separate decision subject to its resource, artifact and isolation checks. No new inference, model download, F1-S access or operator workflow change occurred.
 
 Revision 1 verified the [audit index](000-feasibility.md#acer-part-audit-and-f4-decision-revision-132). Revision 2 added M1.1 after the owner confirmed the RTX 3090 upgrade. The local driver reported 24 GiB of VRAM. Checked the protocol against the saved configuration, reviewed the documentation diff and verified relative links, anchors and whitespace. Model fit, throughput and quality remain unmeasured on this GPU.
