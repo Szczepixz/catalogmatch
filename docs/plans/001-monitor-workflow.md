@@ -1,7 +1,7 @@
 # Stage 001: evaluated monitor review workflow
 
-- Revision: 5, 2026-12-23
-- Status: M1 complete, M1.1 planned
+- Revision: 7, 2026-12-23
+- Status: M1 complete, M1.1 requests frozen, execution pending
 - Goal: process a batch against a supplied catalog, explain which offers require review and measure what would happen if suggestions were accepted.
 
 ## Direction
@@ -25,13 +25,13 @@ Use one outcome and one evidence summary per milestone. Stop at each decision be
 
 ## M1.1 — Compare local model sizes
 
-**Status and question.** Planned after M1. Can [Qwen3.5-27B](https://huggingface.co/Qwen/Qwen3.5-27B) recover correct first choices lost by the strict 4B prompt without increasing wrong acceptances? Also check whether the original prompt makes fewer wrong suggestions on absent products while retaining present hits. Use the existing RTX 3090 for this single development experiment. The application and ordinary tests stay GPU-independent.
+**Status and question.** Can [Qwen3.5-27B](https://huggingface.co/Qwen/Qwen3.5-27B) recover correct first choices lost by the strict 4B prompt without increasing wrong acceptances? Also check whether the original prompt makes fewer wrong suggestions on absent products while retaining present hits. Use the existing RTX 3090 for this single development experiment. The application and ordinary tests stay GPU-independent.
 
 **Fixed comparison.** Use M1's verified 17 offers in both catalog conditions, with the [original](../data/f3-development-request.json) and [strict](../data/f3-exact-evidence-prompt.txt) instructions. Keep input fields, candidate letters and order, JSON validation against the available letters, temperature 0, seed 43, thinking off and the 80-token output cap identical. Change only the model alias in each request. Preserve the 4B configuration file. Use the same frozen request order for both models.
 
 | Model | Development requests | Purpose |
 | --- | ---: | --- |
-| [Qwen3.5-27B Q4_K_M](https://huggingface.co/unsloth/Qwen3.5-27B-GGUF/blob/main/Qwen3.5-27B-Q4_K_M.gguf) | 17 × 2 conditions × 2 prompts = 68 | One attempt per case and prompt |
+| [Qwen3.5-27B Q4_K_M](https://huggingface.co/unsloth/Qwen3.5-27B-GGUF/blob/f802eca24e5b5523ff31cb00a3758a0bbd8806e4/Qwen3.5-27B-Q4_K_M.gguf) | 17 × 2 conditions × 2 prompts = 68 | One attempt per case and prompt |
 | Qwen3.5-4B Q4_K_M | Up to 68 additional requests | Optional replay on the same GPU for direct performance comparison |
 
 **Run limits and checks.** The owner approved adding M1.1 to the plan. This revision schedules no download or inference. Before execution, confirm the local resource budget, model terms and exact artifacts. Pin hashes of weights, runtime, templates, settings and inputs. Verify that every rendered request fits the 2,048-token context with its output reserve. Check JSON output and memory with one synthetic warm-up per loaded model, outside the 136-request development ceiling. Run one model at a time, sequentially, with loopback only and verified outbound isolation. Keep private data local. No retries, paid calls, remote fallback, prompt tuning, other models or F1-S access.
@@ -39,6 +39,36 @@ Use one outcome and one evidence summary per milestone. Stop at each decision be
 **Report and stop.** Seal predictions before grading. Use the M1 evaluator and deterministic control. For each prompt and condition, report paired gains and losses against the saved 4B outputs, simulated errors, coverage, reviews, invalid outputs and failures. Report p50/p95 latency, throughput and peak observed VRAM with sampling interval, device, driver, runtime and GPU offload settings. Separate startup and warm-up. Compare speed only across matched runs on the 3090. Keep any replay differences separate from the historical results.
 
 Record whether the larger model merits testing on fresh development products. These 17 exposed offers cannot establish a release threshold. If inputs, resources or isolation cannot be verified, record the limitation and skip the affected run. Move to M2 regardless of outcome, with no automatic acceptance or further model search.
+
+### M1.1 local inventory (revision 6)
+
+The owner requested a staged start. This step covered read-only checks. Both text GGUFs are already installed. No download, model execution, firewall change or resource commitment occurred. Both publishers list Apache-2.0. Keep weights outside the repository. Use the installed 27B revision linked above. The [current file on main](https://huggingface.co/unsloth/Qwen3.5-27B-GGUF/blob/main/Qwen3.5-27B-Q4_K_M.gguf) had a different digest at inspection.
+
+| Verified local file | Bytes | SHA-256 |
+| --- | ---: | --- |
+| Unsloth 27B Q4_K_M | 16,740,812,160 | `728960e4dda52d4f2af5bee09b2cbe86addfa93220fe9324bfac9dc727605c17` |
+| [ggml-org 4B Q4_K_M](https://huggingface.co/ggml-org/Qwen3.5-4B-GGUF/blob/main/Qwen3.5-4B-Q4_K_M.gguf) | 3,032,091,584 | `217002fa8008ef4fc6d548353a3aebef055a96e6ff8e0e2c0953ef8254a89c14` |
+
+- **Resources.** RTX 3090, driver 610.88, 24,576 MiB VRAM with 23,535 MiB free at inspection. Available RAM was 23.1 GiB and free workspace disk about 92 GiB. Model file size alone cannot establish GPU fit. Recheck availability before loading.
+- **Runtime.** The installed llama.cpp b12774 CUDA 12.4 server and tokenizer executables and the 4B weights matched R45. The current runtime directory fingerprint is `c37bb36494b04c44a71dbd9151cabd251509df040daf08ee1c7d50f462b32193`. Hash the UTF-8 concatenation of 35 lines sorted by case-sensitive filename, each containing lowercase file SHA-256, two spaces, basename and LF. Include all top-level DLLs plus `llama-server.exe` and `llama-tokenize.exe`. R45 did not independently pin all DLLs.
+- **Templates.** Both [GGUF](https://github.com/ggml-org/ggml/blob/master/docs/gguf.md) chat templates contain the same 7,756 bytes, SHA-256 `a4aee8afcf2e0711942cf848899be66016f8d14a889ff9ede07bca099c28f715`. All nine shared tokenizer metadata values match. Only 4B explicitly sets `tokenizer.ggml.add_eos_token` false, `tokenizer.ggml.clean_spaces` false and `tokenizer.ggml.normalizer.nfc` true. Verify actual rendering and token counts on each selected model.
+- **Inputs.** The M1 replay reproduced the [published digest](../m1-decision-simulation.md#reproduction). All 68 historical bodies matched the original settings and the expected instruction. R45 pins the original configuration. The strict instruction after stripping surrounding whitespace has UTF-8 SHA-256 `99c3710724c6b2ca87f5e3f43cdd2252ae904c5c7f490f4532f3e9f513e6ed5e`. Historical 4B input counts ranged from 784 to 986.
+
+### M1.1 request freeze (revision 7)
+
+The [offline preparation tool](../../model_comparison_freeze.py) verified the installed weights and runtime against revision 6. It reads only the R45, R48 and R51 request freezes. The operator keeps the manifest separate from the numbered request bodies at dispatch. Neither target keys nor prior answers enter a request. The private manifest SHA-256 is `46bddae7fac5dd92fea416be66b0ad0cf3f2b738d9586ef12b711ccaf56f99b8`.
+
+To reproduce the freeze, use Python 3.12 from the repository root with explicit private input paths and a new private output directory. The command runs the local tokenizer only. Keep the output outside public artifacts.
+
+```powershell
+py -3.12 -m model_comparison_freeze --r45 "path/to/frozen-requests" --r48 "path/to/reviewed-absence" --r51 "path/to/strict-freeze" --runtime "path/to/b12774-cuda12.4" --model-4b "path/to/Qwen3.5-4B-Q4_K_M.gguf" --model-27b "path/to/Qwen3.5-27B-Q4_K_M.gguf" --output "path/to/new-private-freeze"
+```
+
+- **Order.** Keep R51 case order. For each offer, run both prompts on the first catalog condition and then both on the second. Alternate the leading prompt by offer, starting with original. In each condition original leads nine times and strict eight. Follow the same 68 positions for each selected model. Preparing both inventories leaves the 4B run optional.
+- **Token check.** Reconstructed the two-message prompts with the archived R45 wrapper and thinking off. All original renders matched their frozen digests. The 4B tokenizer reproduced all 68 historical counts. The 27B tokenizer produced identical token ID digests on 68/68 paired renders. Inputs took 784–986 tokens, at most 1,066 including the 80-token reserve. This leaves at least 982 of 2,048 tokens. Live server rendering remains to be checked.
+- **Settings.** Use the manifest server arguments with the corresponding local weight path and alias. One slot, full GPU offload requested, automatic fitting and built-in warm-up disabled, 120-second request timeout, 200 ms VRAM sampling target. Allow one separate synthetic warm-up per selected model. Full offload and sampling cadence remain unmeasured.
+- **Isolation.** Read-only Windows checks found the firewall service running, all profiles enabled, local rules permitted and port 18846 free. All profiles defaulted to allowing outbound traffic. No active outbound block for the server or dedicated client was found. Isolation is unverified. No rules were changed. Before serving private requests, verify temporary outbound blocks for both processes, the client probe and ownership of the loopback-only listener. Remove temporary rules on exit. Stop if checks fail.
+- **Validation.** Independently checked all 136 file digests, frozen inputs, alias-only byte changes, pair order, condition counts, render digests and context bounds. Five [synthetic tests](../../tests/test_model_comparison_freeze.py) and all 90 offline tests passed. No server, generation, warm-up, new predictions or quality evaluation in this step.
 
 ## M2 — Complete the local batch workflow (draft, after M1.1 or a documented skip)
 
@@ -70,6 +100,6 @@ All nine [simulator tests](../../tests/test_decision_simulation.py) and the full
 
 All seven replay tests and the full 85-test offline suite passed. Checked all five report tables against the CLI output, verified its LF-normalized SHA-256, reviewed the diff and checked local links and anchors. The R46 provenance limitation recorded above still applies.
 
-**Next action.** Stop at M1. M1.1 remains a separate decision subject to its resource, artifact and isolation checks. No new inference, model download, F1-S access or operator workflow change occurred.
+**Next action.** The [request freeze](#m11-request-freeze-revision-7) is complete. Confirm the local execution budget, optional 4B replay and temporary firewall changes. Prepare the isolated runner and synthetic checks. Before dispatch, recheck all seals, server rendering, GPU fit and active network isolation. No inference, download, F1-S access or operator workflow change occurred.
 
 Revision 1 verified the [audit index](000-feasibility.md#acer-part-audit-and-f4-decision-revision-132). Revision 2 added M1.1 after the owner confirmed the RTX 3090 upgrade. The local driver reported 24 GiB of VRAM. Checked the protocol against the saved configuration, reviewed the documentation diff and verified relative links, anchors and whitespace. Model fit, throughput and quality remain unmeasured on this GPU.

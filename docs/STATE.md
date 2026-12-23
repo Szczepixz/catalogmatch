@@ -2,7 +2,7 @@
 
 Updated: 2026-12-23
 
-**Next action:** [M1 is complete](m1-decision-simulation.md). Before any [M1.1](plans/001-monitor-workflow.md#m11--compare-local-model-sizes) experiment, confirm the local resource budget, model terms and artifacts. M2 proceeds with the deterministic shortlist, full-catalog fallback and operator approval regardless of the model comparison. The [offline demo](../README.md#try-the-offline-demo) remains review-only.
+**Next action:** [M1.1 requests are frozen](plans/001-monitor-workflow.md#m11-request-freeze-revision-7) for both models. Confirm the execution budget, optional 4B replay and temporary firewall changes before running. Live isolation, rendering and GPU fit remain unverified. No inference has started. [M1](m1-decision-simulation.md) keeps the deterministic shortlist and operator approval for M2.
 
 **Decision:** [Stage 000 closed with limitations](plans/000-feasibility.md#acer-part-audit-and-f4-decision-revision-132). Keep monitors and match against a supplied catalog of sellable variants. Acer sheets support review. EPA records describe certifications. The feasibility plan preserves earlier experiments and negative results.
 
