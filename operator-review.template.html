@@ -3,10 +3,12 @@
 <title>CatalogMatch · Decyzja operatora</title>
 <style>
 *{box-sizing:border-box}body{margin:0 auto;max-width:1280px;padding:24px;background:#f2f5f4;color:#172e32;font:16px/1.5 "Segoe UI",sans-serif}header{font-weight:700;color:#126557;border-bottom:1px solid #becdc8;padding-bottom:12px}h1{font-size:30px;margin:18px 0}h2{font-size:18px;margin:0 0 8px}main{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:16px 0}section,fieldset{min-width:0;background:white;border:1px solid #ccd7d3;border-radius:8px;padding:14px}select,button,textarea{font:inherit;padding:6px;border:1px solid #859b93;border-radius:4px}select{max-width:100%}button{background:#145e50;color:white;padding:8px 18px;cursor:pointer}article{max-height:42vh;overflow:auto}article label{display:block;border-top:1px solid #e0e7e4;padding:7px;overflow-wrap:anywhere;white-space:pre-wrap}small{display:block;color:#46605b}textarea{display:block;width:100%;margin-bottom:8px}output{display:block;margin-top:8px;font-weight:600}@media(max-width:680px){main{grid-template-columns:1fr}body{padding:10px}}
-table{margin-top:16px;width:100%;border-collapse:collapse;background:white}td,th{text-align:left;padding:8px;border-bottom:1px solid #ccd7d3}thead{background:#e2ede9}</style>
+table{margin-top:16px;width:100%;border-collapse:collapse;background:white}td,th{text-align:left;padding:8px;border-bottom:1px solid #ccd7d3}thead{background:#e2ede9}
+td,#summary,#status{overflow-wrap:anywhere}#suggestions:not(:empty){margin-top:8px}</style>
 <header>CatalogMatch</header><h1>Porównanie ofert</h1>
 <label>Oferta dostawcy <select id="query"></select></label>
 <label>Referencja katalogowa <select id="ref"></select></label>
+<small id="suggestions"></small>
 <table aria-label="Porównanie parametrów"><thead><tr><th>Parametr</th><th>Oferta dostawcy</th><th>Referencja</th></tr></thead><tbody id="comparison"></tbody></table>
 <main><section><h2>Oferta dostawcy</h2><article id="left"></article></section><section><h2>Referencja</h2><article id="right"></article></section></main>
 <form><fieldset><legend>Decyzja operatora</legend><p>Zaznacz pola po obu stronach, które uzasadniają decyzję.</p>
@@ -18,18 +20,22 @@ table{margin-top:16px;width:100%;border-collapse:collapse;background:white}td,th
 <script>
 'use strict';
 const data=JSON.parse(document.querySelector('#packet').textContent);
+const batch=data.version.startsWith('monitor-batch-v1-');
 const byId=id=>document.getElementById(id);
 const query=byId('query'), ref=byId('ref'), form=document.querySelector('form');
 const key=()=> 'catalogmatch-operator-v1-'+data.version+'-'+query.value;
 const current=()=>data.cases[query.value];
+const referenceLabel=letter=>batch?letter+' · '+current().catalog_ids[letter]:letter;
 function fields(side,record,selected=[]){
  const panel=byId(side);
  panel.replaceChildren();
  const priority=k=>k==='<page title>'?0:/model|part number|condition|mpn|bundle|quantity/i.test(k)?1:2;
  for(const k of Object.keys(record).sort((a,b)=>priority(a)-priority(b))){
   const label=document.createElement('label'), box=document.createElement('input'), name=document.createElement('strong');
+  const value=typeof record[k]==='string'?record[k]:JSON.stringify(record[k]);
   box.type='checkbox';box.value=k;box.checked=selected.includes(k);name.textContent=k;
-  label.append(box,name,document.createTextNode('\n'+(typeof record[k]==='string'?record[k]:JSON.stringify(record[k]))));panel.append(label);
+  box.disabled=batch&&!value.trim();
+  label.append(box,name,document.createTextNode('\n'+(box.disabled?'Brak informacji':value)));panel.append(label);
  }
 }
 let drafts={}, inspected;
@@ -39,24 +45,10 @@ function capture(){
 }
 function summarize(){
  const letters=Object.keys(current().catalog).filter(k=>drafts[k]?.match);
- byId('summary').textContent='Pasujące referencje: '+(letters.join(', ')||'brak');
-}
-function attribute(record,key){
- const raw=record[key];
- if(typeof raw==='string' && raw.trim() && raw.trim()!=='Item type:'){
-  return {field:key,value:raw};
- }
- if(key==='response time'){
-  const title=record['<page title>']??'';
-  const times=[...title.matchAll(/\b(\d+(?:[.,]\d+)?)\s*ms\b/gi)];
-  if(times.length===1)return {field:'<page title>',value:times[0][1]+' ms'};
- }
- return {field:null,value:null};
+ byId('summary').textContent='Pasujące referencje: '+(letters.map(referenceLabel).join(', ')||'brak');
 }
 function comparisonFor(letter){
- return Object.fromEntries(['response time','condition'].map(key=>[key,{
-  offer:attribute(current().offer,key),reference:attribute(current().catalog[letter],key)
- }]));
+ return current().comparisons[letter];
 }
 function snapshots(letters){
  return Object.fromEntries(letters.map(letter=>[letter,comparisonFor(letter)]));
@@ -70,7 +62,7 @@ function showComparison(){
   for(const entry of [pair.offer,pair.reference]){
    const cell=row.insertCell();
    cell.textContent=entry.value??'Brak informacji';
-   if(key==='condition' && /^New:/i.test(entry.value))cell.textContent='Nowy';
+   if(!batch && key==='condition' && /^New:/i.test(entry.value))cell.textContent='Nowy';
    if(entry.field){
     const source=document.createElement('small');
     source.textContent=entry.field;
@@ -90,8 +82,15 @@ function compare(){
 }
 function openCase(){
  ref.replaceChildren();
- for(const letter of [...current().suggestions,...Object.keys(current().catalog).filter(k=>!current().suggestions.includes(k))]){
-  ref.add(new Option(letter+(current().suggestions.includes(letter)?' · sugestia':' · pozostały katalog'),letter));
+ const {catalog,suggestions}=current();
+ if(batch){
+  byId('suggestions').textContent=suggestions.length
+   ?'Sprawdź sugerowane referencje. Możesz też wybrać inną z pełnego katalogu.'
+   :'Brak sugestii. Sprawdź pełny katalog lub pozostaw ofertę nierozstrzygniętą.';
+ }
+ for(const letter of [...suggestions,...Object.keys(catalog).filter(k=>!suggestions.includes(k))]){
+  const group=suggestions.includes(letter)?'sugestia':(batch&&!suggestions.length?'katalog':'pozostały katalog');
+  ref.add(new Option(referenceLabel(letter)+' · '+group,letter));
  }
  let saved;
  try{saved=JSON.parse(localStorage.getItem(key()));byId('status').textContent=saved?'Odczytano zapisaną decyzję.':''}
@@ -103,7 +102,7 @@ function openCase(){
  byId('reason').value=saved?.reason??'';
  compare();
 }
-for(const q of Object.keys(data.cases))query.add(new Option(q,q));
+for(const q of data.query_order??Object.keys(data.cases))query.add(new Option(q,q));
 query.onchange=openCase;
 ref.onchange=()=>{capture();compare();byId('status').textContent=''};
 byId('pairMatch').onchange=()=>{
@@ -125,7 +124,7 @@ form.onsubmit=e=>{
  if(!references.length&&!unresolved){byId('status').textContent='Wskaż pasującą referencję lub wybierz Nierozstrzygnięte.';return}
  for(const letter of unresolved?[inspected]:references){
   if(!drafts[letter].left.length||!drafts[letter].right.length||!reason){
-   byId('status').textContent='Zaznacz pola po obu stronach dla referencji '+letter+' i wpisz uzasadnienie.';return;
+   byId('status').textContent='Zaznacz pola po obu stronach dla referencji '+referenceLabel(letter)+' i wpisz uzasadnienie.';return;
   }
  }
  try{localStorage.setItem(key(),JSON.stringify({query:query.value,action:unresolved?'unresolved':'match',references,inspected,drafts,reason,comparisons:snapshots([...new Set([...references,inspected])])}));byId('status').textContent='Zapisano decyzję w tej przeglądarce.'}
@@ -143,7 +142,8 @@ byId('download').onclick=()=>{
    catalog_ids:current().catalog_ids};
   const link=document.createElement('a');
   link.href=URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:'application/json'}));
-  link.download='catalogmatch-'+query.value+'-decision.json';link.click();
+  const name=batch?'offer-'+(query.selectedIndex+1):query.value;
+  link.download='catalogmatch-'+name+'-decision.json';link.click();
   setTimeout(()=>URL.revokeObjectURL(link.href),1000);
  }catch{byId('status').textContent='Nie udało się pobrać zapisanej decyzji.'}
 };

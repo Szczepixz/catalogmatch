@@ -3,11 +3,16 @@
 import hashlib
 import json
 from pathlib import Path
+import re
+import sqlite3
+import subprocess
+import sys
 import tempfile
 import unittest
+from contextlib import closing
 
 from monitor_batch import build_packet
-from operator_decision_import import validate
+from operator_decision_import import import_decision, validate
 
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples" / "synthetic-monitors"
@@ -144,3 +149,89 @@ class MonitorBatchTests(unittest.TestCase):
         self.catalog.write_bytes((CATALOG + "a,LX24,,,,,,\na,LX24-P,,,,,,\n").encode())
         with self.assertRaisesRegex(ValueError, "catalog record 3: duplicate catalog_id"):
             self.packet()
+
+
+class PrepareTests(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        self.form = self.root / "operator form.html"
+
+    def prepare(self, offers=EXAMPLES / "offers.csv", catalog=EXAMPLES / "catalog.csv"):
+        return subprocess.run(
+            [sys.executable, "-m", "monitor_batch", "prepare", offers, catalog, self.form],
+            cwd=EXAMPLES.parents[1], capture_output=True, text=True,
+        )
+
+    def read_packet(self):
+        html = self.form.read_text(encoding="utf-8")
+        match = re.search(r'<script type="application/json" id="packet">(.*?)</script>', html, re.S)
+        self.assertIsNotNone(match)
+        return json.loads(match[1])
+
+    def test_bad_catalog_leaves_no_html_and_existing_file_is_preserved(self):
+        catalog = self.root / "catalog.csv"
+        catalog.write_bytes((CATALOG + "private,wrong width\n").encode())
+        result = self.prepare(catalog=catalog)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("catalog record 2", result.stderr)
+        self.assertNotIn("private", result.stderr)
+        self.assertFalse(self.form.exists())
+        self.form.write_bytes(b"previous review")
+        result = self.prepare()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("already exists", result.stderr)
+        self.assertEqual(self.form.read_bytes(), b"previous review")
+
+    def test_preserves_query_order_and_escapes_html_in_ids_and_fields(self):
+        marker = "</script><script>alert(1)</script>"
+        offers = self.root / "offers.csv"
+        names = ["20", "3", "__proto__", marker]
+        offers.write_bytes((OFFERS + "".join(f"{key},Ż5 ms,,,,,,{marker}\n" for key in names)).encode())
+        catalog = self.root / "catalog.csv"
+        catalog.write_bytes((CATALOG + f"{marker},Display,,,,,,\n").encode())
+        result = self.prepare(offers, catalog)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn(marker, self.form.read_text(encoding="utf-8"))
+        packet = self.read_packet()
+        self.assertEqual(packet["query_order"], names)
+        case = packet["cases"][marker]
+        self.assertEqual(case["offer"]["description"], marker)
+        self.assertEqual(case["catalog_ids"], {"R1": marker})
+        self.assertEqual(case["comparisons"]["R1"]["response time"]["offer"],
+                         {"field": None, "value": None})
+
+    def test_decision_round_trip_checks_evidence_and_rejects_replacement(self):
+        result = self.prepare()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        packet = self.read_packet()
+        case = packet["cases"]["0001"]
+        self.assertEqual(case["comparisons"]["R1"]["response time"]["offer"],
+                         {"field": "<page title>", "value": "5 ms"})
+        decision = {
+            "format": "catalogmatch-decision-v1", "packet": packet["version"],
+            "query": "0001", "catalog_ids": case["catalog_ids"], "action": "match",
+            "references": ["R1"], "inspected": "R1", "reason": "Same model and condition",
+            "evidence": {"R1": {"left": ["model name"], "right": ["model name"], "match": True}},
+            "comparisons": {"R1": case["comparisons"]["R1"]},
+        }
+        source = self.root / "decision.json"
+        database = self.root / "register.sqlite"
+
+        def submit(**changes):
+            source.write_text(json.dumps({**decision, **changes}), encoding="utf-8")
+            return import_decision(source, self.form, database)
+
+        with self.assertRaisesRegex(ValueError, "Comparison differs"):
+            submit(comparisons={})
+        with self.assertRaisesRegex(ValueError, "Missing decision evidence"):
+            submit(evidence={})
+        self.assertFalse(database.exists())
+        self.assertEqual(submit(), "Imported")
+        self.assertEqual(submit(), "Already imported")
+        with self.assertRaisesRegex(ValueError, "different decision"):
+            submit(reason="Changed")
+        with closing(sqlite3.connect(database)) as connection:
+            rows = connection.execute("SELECT payload FROM operator_decisions").fetchall()
+        self.assertEqual([json.loads(payload) for payload, in rows], [decision])

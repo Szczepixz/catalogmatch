@@ -1,10 +1,10 @@
 """Build a self-contained operator form for three fictional monitor offers."""
 
 import argparse
-import json
 from pathlib import Path
 
 from deterministic_baseline import project
+from operator_review import render_form
 from title_review_shortlist import suggest_for_review
 
 
@@ -33,9 +33,7 @@ def render_demo():
         }
         for name, offer in OFFERS.items()
     }
-    packet = json.dumps({"version": "synthetic-monitors-v1", "cases": cases})
-    template = Path(__file__).with_name("operator-review.template.html").read_text(encoding="utf-8")
-    return template.replace("PACKET_JSON", packet.replace("<", "\\u003c"))
+    return render_form({"version": "synthetic-monitors-v1", "cases": cases})
 
 
 if __name__ == "__main__":

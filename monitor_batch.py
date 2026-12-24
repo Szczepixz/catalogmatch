@@ -1,5 +1,6 @@
 """Prepare a local monitor review packet from two explicitly supplied CSV files."""
 
+import argparse
 import csv
 import hashlib
 import io
@@ -7,6 +8,7 @@ from pathlib import Path
 import re
 
 from deterministic_baseline import project
+from operator_review import render_form
 from title_review_shortlist import suggest_for_review
 
 
@@ -96,4 +98,27 @@ def build_packet(offers_path, catalog_path):
         }
         for key, offer in offers.items()
     }
-    return {"version": "monitor-batch-v1-" + fingerprint, "cases": cases}
+    # JavaScript enumerates integer-like object keys in numeric order.
+    return {"version": "monitor-batch-v1-" + fingerprint, "query_order": list(cases), "cases": cases}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(required=True)
+    prepare = commands.add_parser("prepare", help="Build a self-contained HTML review form")
+    prepare.add_argument("offers", type=Path, help="Supplier offers CSV")
+    prepare.add_argument("catalog", type=Path, help="Reference catalog CSV")
+    prepare.add_argument("output", type=Path, help="New HTML file in an existing directory")
+    args = parser.parse_args()
+    try:
+        html = render_form(build_packet(args.offers, args.catalog))
+        with args.output.open("x", encoding="utf-8", newline="\n") as output:
+            output.write(html)
+    except FileExistsError:
+        parser.exit(1, "Output already exists. Choose a new path.\n")
+    except (ValueError, OSError) as error:
+        parser.exit(1, f"Preparation failed: {error}\n")
+
+
+if __name__ == "__main__":
+    main()

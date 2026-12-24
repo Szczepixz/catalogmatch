@@ -2,7 +2,7 @@
 
 Updated: 2026-12-24
 
-**Next action:** Connect the [M2 packet builder](plans/001-monitor-workflow.md#m2-csv-and-packet-preparation-revision-12) to the offline operator form and implement `prepare`. The owner approved the [batch formats](plans/001-monitor-workflow.md#m2-batch-contracts-revision-11). CSV validation and suggestions are complete. Export follows review. [M1](m1-decision-simulation.md) and [M1.1](m11-model-comparison.md) support operator approval for every offer.
+**Next action:** Implement the [M2 results export and acceptance checks](plans/001-monitor-workflow.md#m2-implementation-sequence) under the [approved batch formats](plans/001-monitor-workflow.md#m2-batch-contracts-revision-11). The [offline CSV workflow](../README.md#review-a-csv-batch-offline) now covers preparation, operator review and individual decision import into SQLite. [M1](m1-decision-simulation.md) and [M1.1](m11-model-comparison.md) support operator approval for every offer.
 
 **Decision:** [Stage 000 closed with limitations](plans/000-feasibility.md#acer-part-audit-and-f4-decision-revision-132). Keep monitors and match against a supplied catalog of sellable variants. Acer sheets support review. EPA records describe certifications. The feasibility plan preserves earlier experiments and negative results.
 

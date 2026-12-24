@@ -21,6 +21,25 @@ Use **Pobierz zapisaną decyzję (JSON)** to download the saved decision. With t
 py -3.12 -m operator_decision_import catalogmatch-open-box-decision.json review.html decisions.sqlite
 ```
 
+## Review a CSV batch offline
+
+From the repository root, use Python 3.12 and the [synthetic offers](examples/synthetic-monitors/offers.csv) and [catalog](examples/synthetic-monitors/catalog.csv). Use a new HTML path throughout if the demo already created `review.html`.
+
+```powershell
+py -3.12 -m monitor_batch prepare examples/synthetic-monitors/offers.csv examples/synthetic-monitors/catalog.csv review.html
+Start-Process ./review.html
+```
+
+Choose offer **0002**. The first suggestion is **R1 · screen-21**. Compare the condition fields, select both, choose **Nierozstrzygnięte** and save a reason. Download the saved JSON. The filename uses the offer's position in the file. The decision retains the original ID. Import it with the matching HTML, substituting the actual download path.
+
+```powershell
+py -3.12 -m operator_decision_import catalogmatch-offer-2-decision.json review.html decisions.sqlite
+```
+
+Browser saves stay local until you download and import each decision. Check the selection before importing because the register rejects replacements. For a match you can select several references and cite fields on both sides for each. Offer **0003** shows the full catalog without suggestions. An empty shortlist leaves the decision to the operator.
+
+For your own small batches, follow the [exact CSV headers and validation rules](docs/plans/001-monitor-workflow.md#m2-batch-contracts-revision-11). The command validates both files before creating the HTML and refuses to overwrite an existing file. Any byte change in either CSV starts a separate batch. Keep the original inputs, self-contained form, decision files and database private. The form embeds the full catalog for every offer.
+
 ## What happened when the correct product was missing?
 
 We compared title-based matching with local Qwen3.5-4B and Qwen3.5-27B models on 17 ALASKA Monitor development offers against a catalog of 15 references. Each offer was also evaluated with its target removed, leaving 14 references. An empty list was the correct response in that controlled-absence condition.

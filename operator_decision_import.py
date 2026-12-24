@@ -6,21 +6,12 @@ import sqlite3
 from contextlib import closing
 from pathlib import Path
 
+from operator_review import comparison
+
 
 def require(condition, message):
     if not condition:
         raise ValueError(message)
-
-
-def attribute(record, field):
-    raw = record.get(field)
-    if isinstance(raw, str) and raw.strip() and raw.strip() != "Item type:":
-        return {"field": field, "value": raw}
-    if field == "response time":
-        times = re.findall(r"\b(\d+(?:[.,]\d+)?)\s*ms\b", record.get("<page title>", ""), re.I)
-        if len(times) == 1:
-            return {"field": "<page title>", "value": times[0] + " ms"}
-    return {"field": None, "value": None}
 
 
 def validate(decision, packet):
@@ -50,11 +41,7 @@ def validate(decision, packet):
                     and (fields or letter not in required), "Invalid evidence fields")
     if "comparisons" in decision:
         expected = {
-            letter: {
-                field: {"offer": attribute(case["offer"], field),
-                        "reference": attribute(catalog[letter], field)}
-                for field in ("response time", "condition")
-            } for letter in {*refs, inspected}
+            letter: comparison(case["offer"], catalog[letter]) for letter in {*refs, inspected}
         }
         require(decision["comparisons"] == expected, "Comparison differs from packet")
 
