@@ -5,3 +5,5 @@ __pycache__/
 /review.html
 /catalogmatch-*-decision.json
 /decisions.sqlite
+/catalogmatch-results.json
+/catalogmatch-results-partial.json

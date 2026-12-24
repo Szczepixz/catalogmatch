@@ -1,6 +1,6 @@
 # CatalogMatch
 
-CatalogMatch helps a catalog operator decide whether a supplier is offering the exact monitor variant in the catalog. A model code can retrieve a promising candidate even when its condition differs. The operator can inspect the original fields, record a match or leave the offer unresolved, and export the decision to a local SQLite register.
+CatalogMatch helps a catalog operator decide whether a supplier is offering the exact monitor variant in the catalog. A model code can retrieve a promising candidate even when its condition differs. The operator can inspect the original fields, record decisions in SQLite and export the entire batch as JSON.
 
 ## Try the offline demo
 
@@ -30,15 +30,41 @@ py -3.12 -m monitor_batch prepare examples/synthetic-monitors/offers.csv example
 Start-Process ./review.html
 ```
 
-Choose offer **0002**. The first suggestion is **R1 · screen-21**. Compare the condition fields, select both, choose **Nierozstrzygnięte** and save a reason. Download the saved JSON. The filename uses the offer's position in the file. The decision retains the original ID. Import it with the matching HTML, substituting the actual download path.
+Choose offer **0002**. The first suggestion is **R1 · screen-21**. Compare the condition fields, select both, choose **Nierozstrzygnięte** and save a reason. Download the saved JSON. For **0001**, inspect the same reference, select the matching model and condition fields on both sides, choose **Ta referencja pasuje**, enter a reason, save and download. The filename uses the offer's position in the file. The decision retains the original ID. Import each file with the matching HTML, substituting the actual download paths.
 
 ```powershell
 py -3.12 -m operator_decision_import catalogmatch-offer-2-decision.json review.html decisions.sqlite
+py -3.12 -m operator_decision_import catalogmatch-offer-1-decision.json review.html decisions.sqlite
 ```
 
-Browser saves stay local until you download and import each decision. Check the selection before importing because the register rejects replacements. For a match you can select several references and cite fields on both sides for each. Offer **0003** shows the full catalog without suggestions. An empty shortlist leaves the decision to the operator.
+Browser saves are drafts until imported. Check each selection before importing because the register rejects replacements. For a match you can select several references and cite fields on both sides for each.
 
-For your own small batches, follow the [exact CSV headers and validation rules](docs/plans/001-monitor-workflow.md#m2-batch-contracts-revision-11). The command validates both files before creating the HTML and refuses to overwrite an existing file. Any byte change in either CSV starts a separate batch. Keep the original inputs, self-contained form, decision files and database private. The form embeds the full catalog for every offer.
+### Export and resume
+
+After at least one import, export a snapshot using the original CSVs and register. The command opens SQLite read-only and rechecks the decisions against the inputs.
+
+```powershell
+py -3.12 -m monitor_batch export examples/synthetic-monitors/offers.csv examples/synthetic-monitors/catalog.csv decisions.sqlite catalogmatch-results-partial.json
+```
+
+The UTF-8 JSON contains `format` (`catalogmatch-results-v1`), the batch identifier `packet` and a `results` array. The walkthrough produces these rows in offer order.
+
+| offer_id | status | catalog_ids | reason |
+| --- | --- | --- | --- |
+| `0001` | `match` | `["screen-21"]` | Saved rationale |
+| `0002` | `unresolved` | `[]` | Saved rationale |
+| `0003` | `pending` | `[]` | `null` |
+
+To resume, find the `pending` IDs in the snapshot. Reopen the form or regenerate it from unchanged CSVs and select those offers manually. The form cannot read SQLite. Offer **0003** shows the full catalog without suggestions. Inspect the model fields, record an unresolved decision with supporting evidence and download it. An unresolved decision does not establish catalog absence.
+
+```powershell
+py -3.12 -m operator_decision_import catalogmatch-offer-3-decision.json review.html decisions.sqlite
+py -3.12 -m monitor_batch export examples/synthetic-monitors/offers.csv examples/synthetic-monitors/catalog.csv decisions.sqlite catalogmatch-results.json
+```
+
+The final snapshot contains all three offers and no pending rows. Multiple selected IDs follow catalog order. Use a new output path each time. Export fails if the register has no decisions for this batch or a stored decision fails validation.
+
+For your own small batches, follow the [CSV headers and validation rules](docs/plans/001-monitor-workflow.md#m2-batch-contracts-revision-11). Any byte change in either CSV starts a separate batch, including a change in line endings. Keep inputs, forms, decisions, databases and results private. The form embeds the full catalog for every offer.
 
 ## What happened when the correct product was missing?
 

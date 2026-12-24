@@ -1,7 +1,7 @@
 # Stage 001: evaluated monitor review workflow
 
-- Revision: 13, 2026-12-24
-- Status: M1 and M1.1 complete, M2 operator review complete, results export pending
+- Revision: 14, 2026-12-24
+- Status: M1, M1.1 and M2 complete. M3 blocked for release.
 - Goal: process a batch against a supplied catalog, explain which offers require review and measure what would happen if suggestions were accepted.
 
 ## Direction
@@ -149,7 +149,7 @@ screen-22,Luma LX24-P,Luma,LX24-P,,New,1 ms,Black
 - Treat IDs as case-sensitive text unique within each file. Preserve leading zeros. Reject empty IDs, surrounding whitespace and control characters. Keep distinct IDs even when product descriptions coincide. Require at least one nonblank product field per row so the operator can cite evidence. Missing titles, identifiers and condition are allowed. Never fill gaps from the other side.
 - Preserve every decoded cell and row order. Keep the original files unchanged for replay. Use `description` for additional variant evidence such as bundle, quantity, coverage and regional qualifiers. For the existing form map `title` to `<page title>`, `model` to `model name`, `part_number` to `manufacturer part number` and `response_time` to `response time`. Keep other product field names. Exclude IDs from matching and evidence.
 
-**Commands.** Use explicit paths. The [CSV walkthrough](../../README.md#review-a-csv-batch-offline) covers preparation and decision import. The final `export` command is planned.
+**Commands.** Use explicit paths. The [CSV walkthrough](../../README.md#review-a-csv-batch-offline) covers preparation, decision import, partial export, restart and completion.
 
 ```powershell
 py -3.12 -m monitor_batch prepare offers.csv catalog.csv review.html
@@ -177,7 +177,7 @@ Neither open state means confirmed absence. Do not overwrite HTML or result file
 
 1. **CSV and packet preparation, done.** Read and validate both inputs, build a versioned packet and test with synthetic data. Keep UI and export work separate.
 2. **Operator review, done.** Generate the offline HTML with `prepare`, review the full catalog and verify individual JSON decisions through SQLite import. Preserve the existing demo.
-3. **Batch export and acceptance.** Implement `export` and document verified commands. From a fresh checkout exercise a partial review, restart, completion and export against original synthetic files. Confirm all three states, mapped IDs, changed inputs, invalid stored payloads and output collision handling. Run the [offline tests](../../README.md#run-locally) and inspect the diff.
+3. **Batch export and acceptance, done.** Implement `export` and document verified commands. From a fresh checkout exercise a partial review, restart, completion and export against original synthetic files. Confirm all three states, mapped IDs, changed inputs, invalid stored payloads and output collision handling. Run the [offline tests](../../README.md#run-locally) and inspect the diff.
 
 **Planning evidence.** At base `29a02bf` the demo uses a constant packet name and model names as catalog IDs. Real batches need input-specific keys and supplied IDs to prevent stale decisions and collisions. The register already keys decisions by packet and query. The form requires an inspected reference even for unresolved decisions, which is why this proposal requires a nonempty catalog. No supplier schema has been validated.
 
@@ -196,6 +196,14 @@ Neither open state means confirmed absence. Do not overwrite HTML or result file
 **Correction.** In an initial synthetic browser check JavaScript inferred a response time from `Ż5 ms` while the [importer](../../operator_decision_import.py) rejected that snapshot because of different Unicode word boundaries. The renderer now prepares comparisons in Python. Import independently recomputes them from the raw packet fields with the same function. The decision format and shortlist are unchanged.
 
 **Validation.** All 116 Python tests passed, including three new [CLI and import tests](../../tests/test_monitor_batch.py). Playwright CLI blocked local file URLs, so a separate offline Playwright check used Chrome 159 directly on the generated files. Verified the example batch, demo and synthetic edge cases including numeric order, HTML-like IDs and values, full-catalog fallback, missing evidence, multiple matches, unresolved, reload and downloads. After the correction four original decisions across three packets matched the SQLite rows. Two retries returned `Already imported`. One conflicting replacement failed and left the original intact. No supplier data or quality evaluation was involved.
+
+### M2 batch export and acceptance (revision 14)
+
+**Outcome.** The [batch command](../../monitor_batch.py) now rebuilds the packet from both CSVs and reads only that packet from an existing SQLite register in read-only mode. It checks row keys and revalidates the stored decisions before creating a new UTF-8 file. The export keeps original IDs and rationales. Field evidence and comparison snapshots stay in SQLite. The [walkthrough](../../README.md#export-and-resume) uses separate filenames for partial and completed results.
+
+**Acceptance.** Used a clean copy of tracked working files at base `d5b2c47` plus the new tests, without Git metadata, prior local data or a pre-existing register. In an offline Chrome 159 session, recorded synthetic decisions for `0002` then `0001`. Reimporting `0002` returned `Already imported`. The partial export listed `0001` matched to `screen-21`, `0002` unresolved and `0003` pending. Regenerated the form from the same inputs and verified byte equality. In a new browser session, used the pending ID to inspect a reference outside the empty shortlist and left `0003` unresolved. Verified all three final rows independently against the two CSVs, downloaded decisions and SQLite. Two final exports were byte-identical.
+
+**Validation and limits.** All 120 offline Python tests passed, including four [export tests](../../tests/test_monitor_export.py) covering input changes, unrelated packets, invalid stored data, catalog order for multiple matches, absent registers and output collisions. Browser interaction was automated on fictional data. Restart uses the exported pending list and manual selection. No supplier quality, operator speed or automation claim follows from this check.
 
 ## M3 — Decide whether to enable automatic matching (blocked for release)
 
@@ -221,6 +229,6 @@ All nine [simulator tests](../../tests/test_decision_simulation.py) and the full
 
 All seven replay tests and the full 85-test offline suite passed. Checked all five report tables against the CLI output, verified its LF-normalized SHA-256, reviewed the diff and checked local links and anchors. The R46 provenance limitation recorded above still applies.
 
-**Next action.** Implement [M2 batch export and acceptance](#m2-implementation-sequence). Rebuild the packet from the original CSVs, verify stored decisions against it and export all offers in input order under the [approved contract](#m2-batch-contracts-revision-11). No further inference is scheduled. Keep F1-S sealed.
+**Next action.** Keep the completed M2 workflow review-only. Before [M3](#m3--decide-whether-to-enable-automatic-matching-blocked-for-release), identify the paired supplier files and confirm permitted use, review costs and evaluation criteria with the owner. No further inference is scheduled. Keep F1-S sealed.
 
 Revision 1 verified the [audit index](000-feasibility.md#acer-part-audit-and-f4-decision-revision-132). Revision 2 added M1.1 after the owner confirmed the RTX 3090 upgrade. The local driver reported 24 GiB of VRAM. Checked the protocol against the saved configuration, reviewed the documentation diff and verified relative links, anchors and whitespace.

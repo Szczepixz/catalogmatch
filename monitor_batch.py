@@ -1,13 +1,18 @@
-"""Prepare a local monitor review packet from two explicitly supplied CSV files."""
+"""Prepare an offline monitor review form or export registered decisions."""
 
 import argparse
+from contextlib import closing
 import csv
 import hashlib
 import io
+import json
 from pathlib import Path
 import re
+import sqlite3
 
+from alaska_monitor import invalid_constant, unique_keys
 from deterministic_baseline import project
+from operator_decision_import import validate
 from operator_review import render_form
 from title_review_shortlist import suggest_for_review
 
@@ -102,22 +107,75 @@ def build_packet(offers_path, catalog_path):
     return {"version": "monitor-batch-v1-" + fingerprint, "query_order": list(cases), "cases": cases}
 
 
+def _read_decisions(packet, database):
+    uri = Path(database).resolve().as_uri() + "?mode=ro"
+    decisions = {}
+    with closing(sqlite3.connect(uri, uri=True)) as connection:
+        rows = connection.execute(
+            "SELECT query_id, payload FROM operator_decisions WHERE packet = ?",
+            (packet["version"],),
+        )
+        for query, payload in rows:
+            if query not in packet["cases"] or query in decisions:
+                raise ValueError("Unknown or duplicate offer in the register")
+            try:
+                decision = json.loads(payload, object_pairs_hook=unique_keys,
+                                      parse_constant=invalid_constant)
+                if decision["query"] != query:
+                    raise ValueError("Decision key mismatch")
+                validate(decision, packet)
+            except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
+                raise ValueError("Stored decision is invalid for this batch") from None
+            decisions[query] = decision
+    if not decisions:
+        raise ValueError("No imported decisions for these CSV files")
+    return decisions
+
+
+def build_results(packet, database):
+    """Keep offer and catalog order independent of the order of operator actions."""
+    decisions = _read_decisions(packet, database)
+    results = []
+    for query in packet["query_order"]:
+        decision = decisions.get(query)
+        row = {"offer_id": query, "status": "pending", "catalog_ids": [], "reason": None}
+        if decision is not None:
+            selected = set(decision["references"])
+            ids = packet["cases"][query]["catalog_ids"]
+            row["status"] = decision["action"]
+            row["catalog_ids"] = [key for alias, key in ids.items() if alias in selected]
+            row["reason"] = decision["reason"]
+        results.append(row)
+    return {"format": "catalogmatch-results-v1", "packet": packet["version"], "results": results}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    commands = parser.add_subparsers(required=True)
+    commands = parser.add_subparsers(dest="command", required=True)
     prepare = commands.add_parser("prepare", help="Build a self-contained HTML review form")
-    prepare.add_argument("offers", type=Path, help="Supplier offers CSV")
-    prepare.add_argument("catalog", type=Path, help="Reference catalog CSV")
+    export = commands.add_parser("export", help="Export all offers and their review status as JSON")
+    for command in (prepare, export):
+        command.add_argument("offers", type=Path, help="Supplier offers CSV")
+        command.add_argument("catalog", type=Path, help="Reference catalog CSV")
     prepare.add_argument("output", type=Path, help="New HTML file in an existing directory")
+    export.add_argument("database", type=Path, help="Existing SQLite decision register")
+    export.add_argument("output", type=Path, help="New JSON file in an existing directory")
     args = parser.parse_args()
     try:
-        html = render_form(build_packet(args.offers, args.catalog))
-        with args.output.open("x", encoding="utf-8", newline="\n") as output:
-            output.write(html)
+        packet = build_packet(args.offers, args.catalog)
+        if args.command == "prepare":
+            content = render_form(packet)
+        else:
+            results = build_results(packet, args.database)
+            content = json.dumps(results, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
+        data = content.encode("utf-8")
+        with args.output.open("xb") as output:
+            output.write(data)
     except FileExistsError:
         parser.exit(1, "Output already exists. Choose a new path.\n")
-    except (ValueError, OSError) as error:
-        parser.exit(1, f"Preparation failed: {error}\n")
+    except (ValueError, OSError, sqlite3.Error) as error:
+        action = "Preparation" if args.command == "prepare" else "Export"
+        parser.exit(1, f"{action} failed: {error}\n")
 
 
 if __name__ == "__main__":
