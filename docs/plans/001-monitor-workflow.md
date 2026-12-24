@@ -1,7 +1,7 @@
 # Stage 001: evaluated monitor review workflow
 
-- Revision: 10, 2026-12-24
-- Status: M1 and M1.1 complete, M2 draft
+- Revision: 12, 2026-12-24
+- Status: M1 and M1.1 complete, M2 in progress, CSV and packet preparation complete
 - Goal: process a batch against a supplied catalog, explain which offers require review and measure what would happen if suggestions were accepted.
 
 ## Direction
@@ -120,11 +120,76 @@ These are single observations on driver 610.88 with one 2,048-token slot. Startu
 
 **Validation.** Repeated the offline report with identical aggregates and independently recalculated counts, paired changes and timings from the sealed attempts. All 105 Python tests passed, including three [synthetic report tests](../../tests/test_model_comparison_report.py). All four PowerShell firewall tests passed.
 
-## M2 — Complete the local batch workflow (draft)
+## M2 — Complete the local batch workflow
 
-Use one documented CSV schema for offers and catalog entries, stable IDs and preserved raw fields. Reuse [shortlisting](../../title_review_shortlist.py), [review](../../operator_demo.py) with full-catalog fallback and [decision import](../../operator_decision_import.py). Deliver batch import, suggestions, explicit unresolved decisions, persistence and export. Keep real actions review-only until M3. Retain the existing demo. Obtain owner approval for public contract changes before implementation.
+**Scope.** One local operator reviews a small monitor batch against a supplied, nonempty catalog. Keep the [demo](../../operator_demo.py), Python 3.12 standard library, existing [identity policy](../EVALUATION.md#monitor-identity-policy-v1) and manual decisions. No model calls, automatic acceptance, supplier pilot, API or deployment work. The owner approved the revision 11 CSV, decision and export formats on 2026-12-24.
 
-Exit when a fresh checkout can run the entire flow offline on synthetic data, including a close variant, a missing item and conflicting evidence. Verify invalid rows, repeated import, conflicting decisions, restart and export against the original inputs. Document the command and limitations. Defer API and deployment choices until this flow works.
+### M2 batch contracts (revision 11)
+
+**Input.** Use two CSV files with one shared record layout. The first header names the role so a swapped file fails validation. These fictional examples show the exact headers and column order.
+
+[Synthetic offers](../../examples/synthetic-monitors/offers.csv)
+
+```csv
+offer_id,title,manufacturer,model,part_number,condition,response_time,description
+0001,"Luma LX24, 5 ms",Luma,LX24,,New,,Black
+0002,Luma LX24,Luma,LX24,,Open box,,Black
+0003,Luma LX27,Luma,LX27,,New,,Black
+```
+
+[Synthetic catalog](../../examples/synthetic-monitors/catalog.csv)
+
+```csv
+catalog_id,title,manufacturer,model,part_number,condition,response_time,description
+screen-21,Luma LX24,Luma,LX24,,New,5 ms,Black
+screen-22,Luma LX24-P,Luma,LX24-P,,New,1 ms,Black
+```
+
+- Accept UTF-8 with optional BOM, comma separators, double-quoted cells with doubled quotes, LF or CRLF and quoted line breaks. Require the exact header and at least one data row in each file. Reject malformed CSV, wrong widths, blank records and NUL characters. Report file role, logical record number and cause without printing raw data. Validate both files before producing output.
+- Treat IDs as case-sensitive text unique within each file. Preserve leading zeros. Reject empty IDs, surrounding whitespace and control characters. Keep distinct IDs even when product descriptions coincide. Require at least one nonblank product field per row so the operator can cite evidence. Missing titles, identifiers and condition are allowed. Never fill gaps from the other side.
+- Preserve every decoded cell and row order. Keep the original files unchanged for replay. Use `description` for additional variant evidence such as bundle, quantity, coverage and regional qualifiers. For the existing form map `title` to `<page title>`, `model` to `model name`, `part_number` to `manufacturer part number` and `response_time` to `response time`. Keep other product field names. Exclude IDs from matching and evidence.
+
+**Planned commands.** Run locally with explicit paths. Only the middle command exists today.
+
+```powershell
+py -3.12 -m monitor_batch prepare offers.csv catalog.csv review.html
+py -3.12 -m operator_decision_import decision.json review.html decisions.sqlite
+py -3.12 -m monitor_batch export offers.csv catalog.csv decisions.sqlite results.json
+```
+
+**Packet and review.** Bind the packet version to the contract and both inputs, using `monitor-batch-v1-` plus SHA-256 of the ASCII string `<offers_sha256>:<catalog_sha256>` with lowercase hex digests of the original bytes. Renaming files preserves the packet. Any byte change, including row order or line endings, starts a separate review. Use the original offer ID as `query` and catalog aliases `R1`, `R2`, … in file order with the full `catalog_ids` mapping. Show stable IDs to the operator. Render untrusted values as text and keep them out of generated file paths.
+
+Use [project](../../deterministic_baseline.py) and [suggest_for_review](../../title_review_shortlist.py) unchanged. Show up to three unranked suggestions followed by the remaining catalog. Zero or more than three qualifying rows produce an empty shortlist. Every offer requires review. In the example, both `0001` and `0002` suggest `screen-21` despite the second offer's condition conflict. The empty shortlist for `0003` cannot establish absence.
+
+**Decisions and restart.** Reuse the [form](../../operator-review.template.html), `catalogmatch-decision-v1` and [SQLite importer](../../operator_decision_import.py). One download and import per reviewed offer. Require a rationale and evidence fields on both sides for each selected match or for the inspected reference when unresolved. Retain [multiple selections](000-feasibility.md#multiple-operator-selections-revision-61). Browser saves are local drafts until imported. An identical import for the same packet and offer is a no-op. Reject conflicting replacements. After restart the operator can regenerate the form from unchanged inputs and use a partial export to locate outstanding offers. Keep all generated artifacts private.
+
+**Export.** Rebuild the packet from both CSVs. Read only the matching packet from an existing register. Fail on no matching decisions, an unknown query, a key/payload mismatch or any decision that fails revalidation against the rebuilt packet. Other packets can coexist. Write a new deterministic UTF-8 JSON object with `format` set to `catalogmatch-results-v1`, `packet` and `results`. Emit exactly one row per offer in input order. Each row has `offer_id`, `status`, `catalog_ids` and `reason`. Keep evidence and comparison snapshots in the register. Use a JSON array to retain multiple IDs without inventing a separator.
+
+| Status | Meaning | Catalog IDs | Reason |
+| --- | --- | --- | --- |
+| `pending` | No imported decision | Empty array | JSON null |
+| `match` | Operator selected one or more references | Original IDs in catalog order | Saved rationale |
+| `unresolved` | Operator explicitly left the offer open | Empty array | Saved rationale |
+
+Neither open state means confirmed absence. Do not overwrite HTML or result files. Failed validation must leave no partial output or replacement decision.
+
+### M2 implementation sequence
+
+1. **CSV and packet preparation, done.** Read and validate both inputs, build a versioned packet and test with synthetic data. Keep UI and export work separate.
+2. **Operator review.** Wire `prepare` to the existing template. Check safe display of IDs and HTML-like text, full-catalog selection, multi-selection, explicit unresolved, reload, evidence and JSON download. Verify import, identical retry and rejection of changed decisions. Keep existing demo behavior.
+3. **Batch export and acceptance.** Implement `export` and document verified commands. From a fresh checkout exercise a partial review, restart, completion and export against original synthetic files. Confirm all three states, mapped IDs, changed inputs, invalid stored payloads and output collision handling. Run the [offline tests](../../README.md#run-locally) and inspect the diff.
+
+**Planning evidence.** At base `29a02bf` the demo uses a constant packet name and model names as catalog IDs. Real batches need input-specific keys and supplied IDs to prevent stale decisions and collisions. The register already keys decisions by packet and query. The form requires an inspected reference even for unresolved decisions, which is why this proposal requires a nonempty catalog. No supplier schema has been validated.
+
+**Revision 11 checks.** Changed only this plan and [STATE](../STATE.md). Parsed the example CSV blocks and confirmed the expected suggestions with the existing projection and shortlist. Using a synthetic packet in a temporary SQLite register, the current importer accepted both actions, ignored identical retries and rejected changed rationales. The demo test and seven shortlist tests passed. Checked relative links, anchors and the diff.
+
+### M2 CSV and packet preparation (revision 12)
+
+**Implementation.** [build_packet(offers_path, catalog_path)](../../monitor_batch.py) reads each snapshot once, validates it and hashes the same bytes. It returns an in-memory packet with the same case structure as the demo. No output files are written. CSV errors count logical records from the header at 1. Python 3.12 accepts quotes inside unquoted fields even in strict mode, so the reader checks for these explicitly. It retains the standard CSV field size limit of 131,072 characters.
+
+**Validation.** Both synthetic files match the approved examples. The first two offers suggest `R1` and the third has no suggestions. All three retain both references. Eight [batch tests](../../tests/test_monitor_batch.py) passed, including validation of a synthetic unresolved decision against the packet, invalid rows, changed bytes, distinct text IDs and a catalog of 31 records. The full offline suite passed all 113 tests. A separate round trip with 1,000 generated rows preserved all decoded cells across quoting modes, Unicode, embedded newlines and LF/CRLF inputs. Changing only line endings changed the packet version.
+
+**Boundary.** The next step is the HTML `prepare` command. Preserve offer order even for numeric-looking IDs, display stable catalog IDs alongside aliases and avoid using raw offer IDs in download paths. The current [template](../../operator-review.template.html) enumerates object keys and builds filenames from the query. Verify these cases in the browser while retaining the existing demo. Leave results export for step 3.
 
 ## M3 — Decide whether to enable automatic matching (blocked for release)
 
@@ -150,6 +215,6 @@ All nine [simulator tests](../../tests/test_decision_simulation.py) and the full
 
 All seven replay tests and the full 85-test offline suite passed. Checked all five report tables against the CLI output, verified its LF-normalized SHA-256, reviewed the diff and checked local links and anchors. The R46 provenance limitation recorded above still applies.
 
-**Next action.** Define the [M2](#m2--complete-the-local-batch-workflow-draft) CSV, review and export contracts for owner approval before implementation. No further inference is scheduled. Keep F1-S sealed.
+**Next action.** Implement [M2 operator review](#m2-implementation-sequence) using the [validated packet](#m2-csv-and-packet-preparation-revision-12). No further inference is scheduled. Keep F1-S sealed.
 
 Revision 1 verified the [audit index](000-feasibility.md#acer-part-audit-and-f4-decision-revision-132). Revision 2 added M1.1 after the owner confirmed the RTX 3090 upgrade. The local driver reported 24 GiB of VRAM. Checked the protocol against the saved configuration, reviewed the documentation diff and verified relative links, anchors and whitespace.

@@ -44,7 +44,7 @@ The title rule was designed after inspecting these development cases. On a subse
 - **Suggest candidates.** The manual shortlist compares complete model-like tokens in titles, preserves suffixes, and rejects conflicting structured identifiers. The operator can inspect the full catalog even when the shortlist is empty. [Shortlist implementation](title_review_shortlist.py)
 - **Record the decision.** The form saves selected references, source fields and rationale. The importer validates the export against the original review packet and rejects a conflicting replacement for an existing decision. [Decision importer](operator_decision_import.py)
 
-With the strict instruction, 27B recovered one correct match missed by the rule but lost two of its hits. The [planned batch workflow](docs/plans/001-monitor-workflow.md#m2--complete-the-local-batch-workflow-draft) keeps the deterministic shortlist and operator approval for every offer. The demo and offline tests require no GPU.
+With the strict instruction, 27B recovered one correct match missed by the rule but lost two of its hits. The [batch workflow](docs/plans/001-monitor-workflow.md#m2--complete-the-local-batch-workflow) keeps the deterministic shortlist and operator approval for every offer. The demo and offline tests require no GPU.
 
 The [Acer audit](docs/plans/000-feasibility.md#acer-part-audit-and-f4-decision-revision-132) supports using manufacturer pages as supplementary evidence. A supplier pilot still needs an offer batch and its corresponding catalog. Final quality validation needs independently reviewed matches, absences and ambiguous cases. An interruption left focused operator time unmeasured. [Current state](docs/STATE.md) · [Evaluation contract](docs/EVALUATION.md)
 
