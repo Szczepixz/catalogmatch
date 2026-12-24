@@ -1,7 +1,7 @@
 # Stage 001: evaluated monitor review workflow
 
-- Revision: 8, 2026-12-23
-- Status: M1 complete, M1.1 runner prepared, live checks pending
+- Revision: 10, 2026-12-24
+- Status: M1 and M1.1 complete, M2 draft
 - Goal: process a batch against a supplied catalog, explain which offers require review and measure what would happen if suggestions were accepted.
 
 ## Direction
@@ -25,7 +25,9 @@ Use one outcome and one evidence summary per milestone. Stop at each decision be
 
 ## M1.1 — Compare local model sizes
 
-**Status and question.** Can [Qwen3.5-27B](https://huggingface.co/Qwen/Qwen3.5-27B) recover correct first choices lost by the strict 4B prompt without increasing wrong acceptances? Also check whether the original prompt makes fewer wrong suggestions on absent products while retaining present hits. Use the existing RTX 3090 for this single development experiment. The application and ordinary tests stay GPU-independent.
+**Outcome.** The [measured comparison](../m11-model-comparison.md) supports testing 27B on fresh development products if model-assisted review is revisited. Keep the M1 decision for M2. The application and ordinary tests stay GPU-independent.
+
+**Question.** Can [Qwen3.5-27B](https://huggingface.co/Qwen/Qwen3.5-27B) recover correct first choices lost by the strict 4B prompt without increasing wrong acceptances? Also check whether the original prompt makes fewer wrong suggestions on absent products while retaining present hits.
 
 **Fixed comparison.** Use M1's verified 17 offers in both catalog conditions, with the [original](../data/f3-development-request.json) and [strict](../data/f3-exact-evidence-prompt.txt) instructions. Keep input fields, candidate letters and order, JSON validation against the available letters, temperature 0, seed 43, thinking off and the 80-token output cap identical. Change only the model alias in each request. Preserve the 4B configuration file. Use the same frozen request order for both models.
 
@@ -34,7 +36,7 @@ Use one outcome and one evidence summary per milestone. Stop at each decision be
 | [Qwen3.5-27B Q4_K_M](https://huggingface.co/unsloth/Qwen3.5-27B-GGUF/blob/f802eca24e5b5523ff31cb00a3758a0bbd8806e4/Qwen3.5-27B-Q4_K_M.gguf) | 17 × 2 conditions × 2 prompts = 68 | One attempt per case and prompt |
 | Qwen3.5-4B Q4_K_M | Up to 68 additional requests | Optional replay on the same GPU for direct performance comparison |
 
-**Run limits and checks.** The owner approved adding M1.1 to the plan. This revision schedules no download or inference. Before execution, confirm the local resource budget, model terms and exact artifacts. Pin hashes of weights, runtime, templates, settings and inputs. Verify that every rendered request fits the 2,048-token context with its output reserve. Check JSON output and memory with one synthetic warm-up per loaded model, outside the 136-request development ceiling. Run one model at a time, sequentially, with loopback only and verified outbound isolation. Keep private data local. No retries, paid calls, remote fallback, prompt tuning, other models or F1-S access.
+**Run limits and checks.** Before execution, confirm the local resource budget, model terms and exact artifacts. Pin hashes of weights, runtime, templates, settings and inputs. Verify that every rendered request fits the 2,048-token context with its output reserve. Check JSON output and memory with one synthetic warm-up per loaded model, outside the 136-request development ceiling. Run one model at a time, sequentially, with loopback only and verified outbound isolation. Keep private data local. No retries, paid calls, remote fallback, prompt tuning, other models or F1-S access.
 
 **Report and stop.** Seal predictions before grading. Use the M1 evaluator and deterministic control. For each prompt and condition, report paired gains and losses against the saved 4B outputs, simulated errors, coverage, reviews, invalid outputs and failures. Report p50/p95 latency, throughput and peak observed VRAM with sampling interval, device, driver, runtime and GPU offload settings. Separate startup and warm-up. Compare speed only across matched runs on the 3090. Keep any replay differences separate from the historical results.
 
@@ -93,7 +95,32 @@ Each separate live invocation loads the selected model again. Count a standalone
 
 **Validation.** Both real `Check` invocations passed with 68 inputs each and six GPU samples each. Windows PowerShell required read access outside the sandbox for its execution policy. The 12 [synthetic client and telemetry tests](../../tests/test_model_comparison_run.py) and all 102 Python tests passed. Four [PowerShell tests](../../tests/test_comparison_firewall.ps1) exercised simulated rule setup, partial failure, altered scope and occupied port without changing system rules. Run them separately with `& .\tests\test_comparison_firewall.ps1` from non-elevated PowerShell. No elevation for firewall changes, live server, inference, measured VRAM peak or graded results in this step.
 
-## M2 — Complete the local batch workflow (draft, after M1.1 or a documented skip)
+### M1.1 live synthetic checks (revision 9)
+
+**Outcome.** Both local models loaded on the RTX 3090 and returned valid candidate JSON. The owner authorized one standalone synthetic completion per model and temporary outbound blocks for each session. Ran [Warmup](#m11-launcher-and-monitoring-revision-8) once for 4B, verified cleanup, then once for 27B. No retries, downloads, paid calls or development completions. The measured budget was unused at this point.
+
+| Model | Startup to ready | Synthetic request | Input / output tokens | Baseline MiB | Session peak MiB | Minimum free MiB | Samples during request / session |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 4B | 1.890 s | 0.141 s | 146 / 7 | 1,068 | 4,398 | 19,925 | 0 / 26 |
+| 27B | 6.844 s | 0.735 s | 146 / 6 | 1,063 | 17,047 | 7,276 | 4 / 58 |
+
+These are single observations on driver 610.88 with one 2,048-token slot. Startup excludes file verification and firewall setup. Memory covers the whole device, including other activity. The target interval was 200 ms and the largest observed gap was 219 ms in each session. The 4B request fell between samples, so its request-only peak is unknown. The 27B request peak was 17,047 MiB. Both sessions requested full GPU offload. Logs did not confirm the layer count. These checks establish fit for the synthetic case only. They do not measure steady-state speed or matching quality.
+
+**Isolation and cleanup.** Each session passed the active rule, application path and listener ownership checks on `127.0.0.1:18846`. The client reported IPv4 access denied (10013) and IPv6 network unreachable (10051). The IPv6 result alone cannot confirm blocking. Independent Windows checks before and after each invocation found zero CatalogMatch rules and zero listeners on port 18846. The checks apply only to those sessions.
+
+**Evidence.** Verified each printed seal digest and its referenced GPU trace and freeze hashes. Each private server log contained one timed completion. Reconstructed the same synthetic payload for both aliases and found no measurement start markers. The runner validated JSON structure and available letters without grading identity. The private `seal.json` SHA-256 values were `754ea14f2c57e7b181a40599a88da8308a827e0cc8b4fd4aabb7025feca8783e` (4B) and `b8dcf9f27778fd6e1db8bd01bc9b6aec89ade43d9fdf7d9f9220484d7095d95e` (27B).
+
+### M1.1 measured comparison (revision 10)
+
+**Execution.** The owner authorized both measured runs with temporary firewall blocks. Rechecked the M1 history, paired freeze, runtime, weights, resources and absence of prior start markers. Ran 4B then 27B on the same RTX 3090. Each session included one synthetic warm-up and 68 sequential development attempts. All live renders and token counts matched the freeze. Both sessions completed without retries, invalid outputs or failures. Preserve the start markers. The full 136-request allowance is spent.
+
+**Isolation and integrity.** Each session passed four checks of active blocks, probes and loopback listener ownership. IPv4 returned 10013 and IPv6 returned 10051. Independent checks found no remaining CatalogMatch rules or port 18846 listeners after either run. Verified the printed seals and linked response and GPU hashes before grading. The [offline report command](../../model_comparison_report.py) pins both seals. Keep responses, logs and GPU traces private.
+
+**Results.** With the original instruction, 27B retained 17/17 present hits and reduced false acceptances after removal from 14 to one. With the strict instruction it gained six present hits and lost two relative to the matched 4B replay. Both strict runs abstained on all removals. The [report](../m11-model-comparison.md) separates historical drift, paired changes, GPU observations and timing limits. These exposed cases cannot justify automatic acceptance.
+
+**Validation.** Repeated the offline report with identical aggregates and independently recalculated counts, paired changes and timings from the sealed attempts. All 105 Python tests passed, including three [synthetic report tests](../../tests/test_model_comparison_report.py). All four PowerShell firewall tests passed.
+
+## M2 — Complete the local batch workflow (draft)
 
 Use one documented CSV schema for offers and catalog entries, stable IDs and preserved raw fields. Reuse [shortlisting](../../title_review_shortlist.py), [review](../../operator_demo.py) with full-catalog fallback and [decision import](../../operator_decision_import.py). Deliver batch import, suggestions, explicit unresolved decisions, persistence and export. Keep real actions review-only until M3. Retain the existing demo. Obtain owner approval for public contract changes before implementation.
 
@@ -123,6 +150,6 @@ All nine [simulator tests](../../tests/test_decision_simulation.py) and the full
 
 All seven replay tests and the full 85-test offline suite passed. Checked all five report tables against the CLI output, verified its LF-normalized SHA-256, reviewed the diff and checked local links and anchors. The R46 provenance limitation recorded above still applies.
 
-**Next action.** The [launcher](#m11-launcher-and-monitoring-revision-8) is prepared. Confirm the local budget, model selection and temporary firewall changes before the first live synthetic check. Verify isolation, cleanup and GPU fit before authorizing a measured session. The 4B replay remains optional. No inference, download, F1-S access or operator workflow change occurred.
+**Next action.** Define the [M2](#m2--complete-the-local-batch-workflow-draft) CSV, review and export contracts for owner approval before implementation. No further inference is scheduled. Keep F1-S sealed.
 
-Revision 1 verified the [audit index](000-feasibility.md#acer-part-audit-and-f4-decision-revision-132). Revision 2 added M1.1 after the owner confirmed the RTX 3090 upgrade. The local driver reported 24 GiB of VRAM. Checked the protocol against the saved configuration, reviewed the documentation diff and verified relative links, anchors and whitespace. Model fit, throughput and quality remain unmeasured on this GPU.
+Revision 1 verified the [audit index](000-feasibility.md#acer-part-audit-and-f4-decision-revision-132). Revision 2 added M1.1 after the owner confirmed the RTX 3090 upgrade. The local driver reported 24 GiB of VRAM. Checked the protocol against the saved configuration, reviewed the documentation diff and verified relative links, anchors and whitespace.

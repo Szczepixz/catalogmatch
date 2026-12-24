@@ -1,8 +1,8 @@
 # Current state
 
-Updated: 2026-12-23
+Updated: 2026-12-24
 
-**Next action:** The [M1.1 launcher](plans/001-monitor-workflow.md#m11-launcher-and-monitoring-revision-8) passed file and GPU checks for both models. Confirm the budget, selected models and temporary firewall changes before live synthetic checks. Actual isolation, rendering and GPU fit remain unverified. No inference has started. [M1](m1-decision-simulation.md) keeps the deterministic shortlist and operator approval for M2.
+**Next action:** Define the [M2 batch contracts](plans/001-monitor-workflow.md#m2--complete-the-local-batch-workflow-draft) for owner approval. [M1](m1-decision-simulation.md) and the [completed M1.1 comparison](m11-model-comparison.md) support keeping the deterministic shortlist, full catalog and operator approval. Both measured runs are sealed. The 136-request budget is exhausted.
 
 **Decision:** [Stage 000 closed with limitations](plans/000-feasibility.md#acer-part-audit-and-f4-decision-revision-132). Keep monitors and match against a supplied catalog of sellable variants. Acer sheets support review. EPA records describe certifications. The feasibility plan preserves earlier experiments and negative results.
 

@@ -23,16 +23,20 @@ py -3.12 -m operator_decision_import catalogmatch-open-box-decision.json review.
 
 ## What happened when the correct product was missing?
 
-We compared title-based matching and a local Qwen3.5-4B model on 17 ALASKA Monitor development offers against a catalog of 15 references. Each offer was also evaluated with its target removed, leaving 14 references. An empty list was the correct response in that controlled-absence condition.
+We compared title-based matching with local Qwen3.5-4B and Qwen3.5-27B models on 17 ALASKA Monitor development offers against a catalog of 15 references. Each offer was also evaluated with its target removed, leaving 14 references. An empty list was the correct response in that controlled-absence condition.
 
 | Method | Target ranked first when present | Correct empty list when absent |
 | --- | ---: | ---: |
 | Title-token similarity (Jaccard) | 9/17 | Ranking only |
-| Local Qwen3.5-4B, original instruction | 17/17 | 3/17 |
-| Same model, stricter evidence requirement | 9/17 | 17/17 |
+| Qwen3.5-4B, original instruction | 17/17 | 3/17 |
+| Qwen3.5-27B, original instruction | 17/17 | 16/17 |
+| Qwen3.5-4B, strict instruction | 10/17 | 17/17 |
+| Qwen3.5-27B, strict instruction | 14/17 | 17/17 |
 | Deterministic title-identifier rule | 15/17 | 17/17 |
 
-The original model suggested a wrong product in **14 of 17** absence cases. The stricter instruction removed those suggestions and also withheld eight correct matches. The title rule was designed after inspecting these development cases. On a subsequent four-query challenge it missed both confirmed present cases. The development labels include AI-assisted judgments. Automatic acceptance on supplier traffic remains unevaluated. [Ranking diagnostic](docs/plans/000-feasibility.md#f2-d1-development-ranking-results-revision-23-2026-11-18) · [Paired prompt comparison](docs/plans/000-feasibility.md#f3-paired-exact-evidence-prompt-experiment-revision-51) · [Title rule](docs/plans/000-feasibility.md#deterministic-title-identifier-baseline-revision-53) · [Fresh challenge](docs/plans/000-feasibility.md#fresh-challenge-review-reconciliation-revision-55)
+With the original instruction, 4B suggested a wrong product in **14 of 17** absence cases and 27B in **one**. In the [matched RTX 3090 runs](docs/m11-model-comparison.md), the 27B batch took 3.94 times as long. The strict 4B result changed from 9/17 present hits in the [historical run](docs/m1-decision-simulation.md) to 10/17 in this replay.
+
+The title rule was designed after inspecting these development cases. On a subsequent four-query challenge it missed both confirmed present cases. The development labels include AI-assisted judgments. Automatic acceptance on supplier traffic remains unevaluated. [Ranking diagnostic](docs/plans/000-feasibility.md#f2-d1-development-ranking-results-revision-23-2026-11-18) · [Title rule](docs/plans/000-feasibility.md#deterministic-title-identifier-baseline-revision-53) · [Fresh challenge](docs/plans/000-feasibility.md#fresh-challenge-review-reconciliation-revision-55)
 
 ## How the prototype works
 
@@ -40,7 +44,7 @@ The original model suggested a wrong product in **14 of 17** absence cases. The 
 - **Suggest candidates.** The manual shortlist compares complete model-like tokens in titles, preserves suffixes, and rejects conflicting structured identifiers. The operator can inspect the full catalog even when the shortlist is empty. [Shortlist implementation](title_review_shortlist.py)
 - **Record the decision.** The form saves selected references, source fields and rationale. The importer validates the export against the original review packet and rejects a conflicting replacement for an existing decision. [Decision importer](operator_decision_import.py)
 
-The [offline decision simulation](docs/m1-decision-simulation.md) found that the strict prompt recovered one correct match missed by the rule but lost seven of its hits. The prototype keeps operator approval for every offer. The [stage plan](docs/plans/001-monitor-workflow.md) covers a separate local 4B and 27B comparison and the CSV-to-export workflow. The demo and offline tests require no GPU.
+With the strict instruction, 27B recovered one correct match missed by the rule but lost two of its hits. The [planned batch workflow](docs/plans/001-monitor-workflow.md#m2--complete-the-local-batch-workflow-draft) keeps the deterministic shortlist and operator approval for every offer. The demo and offline tests require no GPU.
 
 The [Acer audit](docs/plans/000-feasibility.md#acer-part-audit-and-f4-decision-revision-132) supports using manufacturer pages as supplementary evidence. A supplier pilot still needs an offer batch and its corresponding catalog. Final quality validation needs independently reviewed matches, absences and ambiguous cases. An interruption left focused operator time unmeasured. [Current state](docs/STATE.md) · [Evaluation contract](docs/EVALUATION.md)
 
