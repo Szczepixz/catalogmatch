@@ -30,7 +30,7 @@ py -3.12 -m monitor_batch prepare examples/synthetic-monitors/offers.csv example
 Start-Process ./review.html
 ```
 
-Choose offer **0002**. The first suggestion is **R1 · screen-21**. Compare the condition fields, select both, choose **Nierozstrzygnięte** and save a reason. Download the saved JSON. For **0001**, inspect the same reference, select the matching model and condition fields on both sides, choose **Ta referencja pasuje**, enter a reason, save and download. The filename uses the offer's position in the file. The decision retains the original ID. Import each file with the matching HTML, substituting the actual download paths.
+Choose offer **0002**. The form shows one suggestion, **R1 · screen-21**, and reminds you to check the specifications, condition and contents. Compare the condition fields, select both, choose **Nierozstrzygnięte** and save a reason. Download the saved JSON. For **0001**, inspect the same reference, select the matching model and condition fields on both sides, choose **Ta referencja pasuje**, enter a reason, save and download. The filename uses the offer's position in the file. The decision retains the original ID. Import each file with the matching HTML, substituting the actual download paths.
 
 ```powershell
 py -3.12 -m operator_decision_import catalogmatch-offer-2-decision.json review.html decisions.sqlite
@@ -38,6 +38,19 @@ py -3.12 -m operator_decision_import catalogmatch-offer-1-decision.json review.h
 ```
 
 Browser saves are drafts until imported. Check each selection before importing because the register rejects replacements. For a match you can select several references and cite fields on both sides for each.
+
+### Understand an empty shortlist
+
+The batch form explains the result below the selectors. An empty list leaves the full catalog available and cannot establish that the product is absent.
+
+| What the form reports | What to check |
+| --- | --- |
+| No usable code in the offer title | Inspect the model, part number and description, then browse the catalog. |
+| No catalog title has the same code set | Check the complete code and regional suffix. Offer **0003** illustrates this case. |
+| Identifier differences excluded every title match | The message gives the number of excluded rows and names the conflicting fields. Compare the original spellings, spaces and hyphens. |
+| More than three rows qualified | The message gives the count after identifier checks and the limit. Compare condition, quantity and package contents in the full catalog. |
+
+Regenerate older forms with the same input bytes and a new HTML path to see the [explanations](docs/plans/001-monitor-workflow.md#m22a-explanation-results-revision-21). The batch identity and existing imported decisions remain valid. Browser drafts may stay with the original file. Keep that file until you have reviewed and downloaded any drafts you need.
 
 ### Export and resume
 
@@ -83,6 +96,8 @@ With the original instruction, 4B suggested a wrong product in **14 of 17** abse
 
 The title rule was designed after inspecting these development cases. On a subsequent four-query challenge it missed both confirmed present cases. The development labels include AI-assisted judgments. Automatic acceptance on supplier traffic remains unevaluated. [Ranking diagnostic](docs/plans/000-feasibility.md#f2-d1-development-ranking-results-revision-23-2026-11-18) · [Title rule](docs/plans/000-feasibility.md#deterministic-title-identifier-baseline-revision-53) · [Fresh challenge](docs/plans/000-feasibility.md#fresh-challenge-review-reconciliation-revision-55)
 
+In the separate [synthetic monitor pilot](docs/m21-synthetic-pilot.md), the review shortlist included **22 of 60 supported variants**. All 38 misses had empty lists. Six of 28 suggestions had conflicting refresh rates. The scripted [browser rehearsal](docs/m21-synthetic-pilot.md#operator-rehearsal) preserved all 100 supplied decisions across a restart and two identical exports. This checks data handling. Supplier accuracy and human review effort remain unknown.
+
 ## How the prototype works
 
 - **Prepare the data.** The offline ALASKA loader preserves the original fields and flags conflicting source assignments. The annotation ledger records who judged each pair and keeps unresolved cases visible. [Data audit](docs/data-audit.md)
@@ -94,6 +109,55 @@ With the strict instruction, 27B recovered one correct match missed by the rule 
 The [Acer audit](docs/plans/000-feasibility.md#acer-part-audit-and-f4-decision-revision-132) supports using manufacturer pages as supplementary evidence. A supplier pilot still needs an offer batch and its corresponding catalog. Final quality validation needs independently reviewed matches, absences and ambiguous cases. An interruption left focused operator time unmeasured. [Current state](docs/STATE.md) · [Evaluation contract](docs/EVALUATION.md)
 
 ## Run locally
+
+### Generate the synthetic monitor pilot
+
+From the repository root with Python 3.12, replace the example output path with a **new directory under an existing private folder**. The [generator](monitor_pilot.py) uses the standard library and refuses to reuse a directory.
+
+```powershell
+py -3.12 -m monitor_pilot "path/to/new-pilot"
+py -3.12 -m unittest discover -s tests -p test_monitor_pilot.py -v
+```
+
+The [pilot recipe](docs/plans/001-monitor-workflow.md#m21a-generation-results-revision-16) produces `catalog.csv` (200 variants) and `offers.csv` (100 offers from three fictional suppliers). Keep the original bytes and text IDs, including leading zeros. The separate `construction.json` records sources and transformations. Keep it out of evidence review and matching. It contains no verified answers.
+
+The generator writes `manifest.json` last with the recipe, seed, Python version, counts and SHA-256 digests of the other files. Discard incomplete runs from consideration. For a byte comparison, use the same Python patch version and another new directory. The focused tests repeat generation in temporary directories. This step produces no suggestions or decisions.
+
+### Verify the synthetic pilot key
+
+Use **CPython 3.12.4** for the generation step above to reproduce the pinned input manifest. Use its directory as the first path and a separate new private directory as the second. Run `freeze` once. Run `verify` before each subsequent use with the published digest below. Stop on any failure.
+
+```powershell
+py -3.12 -m monitor_pilot_freeze freeze "path/to/new-pilot" "path/to/new-evidence"
+py -3.12 -m monitor_pilot_freeze verify "path/to/new-pilot" "path/to/new-evidence" 3f1b6a10fedae4b004d2d677c52ace705606d22dc96caab214e8b3db909f4ebc
+py -3.12 -m unittest discover -s tests -p test_monitor_pilot_freeze.py -v
+```
+
+The [replay](monitor_pilot_freeze.py) reproduces the [visible review](docs/data/monitor-pilot-review-v1.txt) for these exact inputs, checks its original digests and then reconciles source membership. The [frozen key](docs/plans/001-monitor-workflow.md#m21b-evidence-freeze-revision-17) contains 60 supported variants, 20 controlled absences and 20 unresolved evidence cases. Only the supported group has a scripted match. Keep all evidence, keys and ledger data private and out of inference. These are AI-assisted development judgments.
+
+### Measure the synthetic shortlist
+
+Use the two directories above and a new private run directory. The [evaluator](monitor_pilot_shortlist.py) verifies the freeze, captures suggestions from the two CSVs and seals them before scoring. It creates no review form or operator decisions.
+
+```powershell
+py -3.12 -m monitor_pilot_shortlist "path/to/new-pilot" "path/to/new-evidence" "path/to/new-run"
+py -3.12 -m unittest discover -s tests -p test_monitor_pilot_shortlist.py -v
+```
+
+Compare both printed SHA-256 digests with the [published run](docs/m21-synthetic-pilot.md#reproduction-and-integrity). For a repeat, use a different output directory. Stop on failure or drift and preserve the files. Inspect `metrics.json` for counts and rates by supplier and scenario, and `audit.json` for individual cases. A null rate indicates a zero denominator.
+
+### Rehearse the synthetic batch in Chromium
+
+This optional [rehearsal](monitor_pilot_rehearsal.py) uses the three private directories above, in order, and a fourth **new** directory. It only accepts the frozen synthetic pilot. The [browser driver](monitor-pilot-browser.cjs) requires Node.js and the `playwright` package with Chromium available locally. The recorded run used Node.js 24.19.0 and Playwright 1.62.1. For a separate tools installation, point `NODE_PATH` at its `node_modules` directory. Set `CHROMIUM_EXECUTABLE` to an existing Chromium executable to override Playwright's default browser.
+
+```powershell
+py -3.12 -m monitor_pilot_rehearsal "path/to/new-pilot" "path/to/new-evidence" "path/to/new-run" "path/to/new-rehearsal"
+py -3.12 -m unittest discover -s tests -p test_monitor_pilot_rehearsal.py -v
+```
+
+The command rechecks the shortlist, prepares the full HTML, saves and downloads decisions through Chromium, and calls the normal importer. It starts another browser after the 50th import and resumes from `partial.json`. Check for `complete 100` and compare the two final JSON files with the [recorded outputs](docs/m21-synthetic-pilot.md#rehearsal-artifacts). Keep the entire directory private. On failure retain the error, `events.jsonl` if present and any partial files. Use a fresh path for a new attempt. The focused tests use only Python.
+
+### Try the decision simulator
 
 To try the decision simulator, run the synthetic example with Python 3.12 from the repository root.
 

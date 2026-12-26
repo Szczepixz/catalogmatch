@@ -11,8 +11,10 @@ import tempfile
 import unittest
 from contextlib import closing
 
+from deterministic_baseline import project
 from monitor_batch import build_packet
 from operator_decision_import import import_decision, validate
+from title_review_shortlist import suggest_for_review
 
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples" / "synthetic-monitors"
@@ -91,14 +93,61 @@ class MonitorBatchTests(unittest.TestCase):
     def test_catalog_order_conflicts_and_shortlist_overflow(self):
         rows = [f"item-{i},Other XX90,,,,,,\n" for i in range(26)]
         rows.append("conflict,Luma LX24,Luma,LX24-P,,,,\n")
-        for count in (3, 4):
+        for count, expected in ((1, ["R28"]), (2, ["R28", "R29"]),
+                                (3, ["R28", "R29", "R30"]), (4, []), (5, [])):
             matches = [f"{i},Luma LX24,,,,,,\n" for i in range(count)]
             self.catalog.write_bytes((CATALOG + "".join(rows + matches)).encode())
             case = self.packet()["cases"]["0001"]
-            self.assertEqual(case["suggestions"], ["R28", "R29", "R30"] if count == 3 else [])
+            self.assertEqual(case["suggestions"], expected)
+            self.assertEqual(case["shortlist_context"], {
+                "empty_reason": None if expected else "overflow", "limit": 3,
+                "title_match_count": count + 1, "conflict_fields": ["model"],
+                "qualified": [f"R{i}" for i in range(28, 28 + count)],
+            })
             self.assertEqual(len(case["catalog"]), 27 + count)
             self.assertEqual(case["catalog_ids"]["R28"], "0")
             self.assertEqual(case["catalog"]["R27"]["model name"], "LX24-P")
+
+    def test_title_code_sets_distinguish_missing_and_unequal_codes(self):
+        self.offers.write_bytes((OFFERS + "blank,,Luma,LX24,,,,\n"
+                                 "plain,Monitor 1920x1080,Luma,LX24,,,,\n"
+                                 "suffix,LX24-UK,Luma,LX24,,,,\n"
+                                 "extra,LX24 ZX90,Luma,LX24,,,,\n").encode())
+        self.catalog.write_bytes((CATALOG + "base,LX24,Luma,LX24,,,,\n"
+                                  "region,LX24-EU,Luma,LX24,,,,\n"
+                                  "both,ZX90 LX24 LX24,Luma,LX24,,,,\n").encode())
+        cases = self.packet()["cases"]
+        for oid, reason in (("blank", "no_code"), ("plain", "no_code"),
+                            ("suffix", "no_title_match")):
+            with self.subTest(offer=oid):
+                self.assertEqual(cases[oid]["suggestions"], [])
+                self.assertEqual(cases[oid]["shortlist_context"], {
+                    "empty_reason": reason, "title_match_count": 0, "limit": 3,
+                    "qualified": [], "conflict_fields": [],
+                })
+        self.assertEqual(cases["extra"]["suggestions"], ["R3"])
+        self.assertEqual(cases["extra"]["shortlist_context"]["title_match_count"], 1)
+
+    def test_conflicts_count_rows_once_and_collect_all_comparable_fields(self):
+        self.offers.write_bytes((OFFERS + "q,LX24,Luma,LX24,PN LX24,,,\n").encode())
+        self.catalog.write_bytes((CATALOG + "a,LX24,Other,LX24-X,PN LX24,,,\n"
+                                  "b,LX24,Luma,LX24,PN-LX24,,,\n"
+                                  "c,LX24-X,Other,LX24-X,OTHER,,,\n").encode())
+        case = self.packet()["cases"]["q"]
+        self.assertEqual(case["suggestions"], [])
+        self.assertEqual(case["shortlist_context"], {
+            "empty_reason": "identifier_conflict", "title_match_count": 2, "limit": 3,
+            "qualified": [], "conflict_fields": ["manufacturer", "model", "part_number"],
+        })
+
+    def test_existing_list_api_keeps_missing_and_ambiguous_identifiers_in_order(self):
+        offer = project({"<page title>": "LX24", "manufacturer": "Luma"})
+        catalog = {
+            "R9": project({"<page title>": "LX24", "brand": "A", "manufacturer": "B"}),
+            "R1": project({"<page title>": "LX24", "manufacturer": "Other"}),
+            "R3": project({"<page title>": "LX24", "manufacturer": "N/A"}),
+        }
+        self.assertEqual(suggest_for_review(offer, catalog), ["R9", "R3"])
 
     def test_rejects_bad_headers_swapped_inputs_and_empty_tables(self):
         with self.assertRaisesRegex(ValueError, "offers record 1: expected header"):
@@ -207,6 +256,10 @@ class PrepareTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         packet = self.read_packet()
         case = packet["cases"]["0001"]
+        self.assertEqual(case["shortlist_context"]["qualified"], ["R1"])
+        self.assertEqual(packet["cases"]["0003"]["shortlist_context"]["empty_reason"],
+                         "no_title_match")
+        self.assertEqual(set(case["comparisons"]["R1"]), {"condition", "response time"})
         self.assertEqual(case["comparisons"]["R1"]["response time"]["offer"],
                          {"field": "<page title>", "value": "5 ms"})
         decision = {

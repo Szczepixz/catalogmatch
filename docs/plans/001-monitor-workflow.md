@@ -1,7 +1,7 @@
 # Stage 001: evaluated monitor review workflow
 
-- Revision: 14, 2026-12-24
-- Status: M1, M1.1 and M2 complete. M3 blocked for release.
+- Revision: 21, 2026-12-25
+- Status: M1, M1.1, M2, M2.1A–D and M2.2A complete. M2.2B ready. M3 blocked for release.
 - Goal: process a batch against a supplied catalog, explain which offers require review and measure what would happen if suggestions were accepted.
 
 ## Direction
@@ -205,9 +205,204 @@ Neither open state means confirmed absence. Do not overwrite HTML or result file
 
 **Validation and limits.** All 120 offline Python tests passed, including four [export tests](../../tests/test_monitor_export.py) covering input changes, unrelated packets, invalid stored data, catalog order for multiple matches, absent registers and output collisions. Browser interaction was automated on fictional data. Restart uses the exported pending list and manual selection. No supplier quality, operator speed or automation claim follows from this check.
 
+## M2.1 synthetic pilot (revision 15)
+
+**Decision to inform.** Can the unchanged [M2 workflow](#m2-batch-contracts-revision-11) carry one 100-offer batch through review and restart against 200 catalog rows? Where does the shortlist omit a supported variant or suggest a misleading alternative? Use the findings to prioritize a concrete workflow fix or proceed to sourcing a permitted supplier batch. Revision 15 defined the simulation. The owner selected A through D in separate steps.
+
+This is a deliberately constructed [development diagnostic](../EVALUATION.md#review-by-evaluation-purpose). Keep operator approval for every offer. Use local Python 3.12 and fictional monitors only. No supplier data, model calls, tuning, new dependencies, contract changes or F1-S access. Keep generated files separate from the demo and private. Publish the recipe, checks, aggregates and limitations.
+
+### Case design
+
+Build 50 families with four distinct sellable variants each. Add a fifth identity in 20 families to the construction inventory only. Remove those 20 identities in full, retaining close siblings in the **one shared catalog of 200**. Include sibling groups differing by one character, regional suffix, condition, quantity or explicit extras. Include a group of four sharing a title code with distinguishing evidence outside the title to probe the shortlist cap. Avoid duplicate equivalent catalog rows.
+
+Generate **100 offers total** in one CSV. Supplier A uses terse titles and structured model and part fields. B uses reordered retail titles, punctuation, mixed case and unit formats. C uses sparse columns and free text with abbreviations and typos. Cross every scenario with every style. Record supplier and scenario in the construction ledger only. Assign one primary scenario per offer and record overlapping transformations as secondary tags only.
+
+| Primary scenario | A | B | C | Total | Evidence group |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Clean, complete identifiers | 4 | 4 | 4 | 12 | Supported |
+| Case, spacing, punctuation or unit changes | 4 | 4 | 4 | 12 | Supported |
+| Typo in incidental prose, intact identity | 4 | 4 | 4 | 12 | Supported |
+| Incomplete title or missing specs, full identifier elsewhere | 4 | 4 | 4 | 12 | Supported |
+| Close sibling, explicit distinguishing suffix or package | 4 | 4 | 4 | 12 | Supported |
+| Removed complete model or regional variant | 4 | 4 | 4 | 12 | Absent |
+| Removed explicit condition or bundle variant | 3 | 3 | 2 | 8 | Absent |
+| Truncated suffix or ambiguous identifier typo | 2 | 2 | 2 | 6 | Insufficient |
+| Shared identifier with conflicting resolution or refresh rate | 2 | 2 | 2 | 6 | Insufficient |
+| Missing condition where siblings differ | 2 | 1 | 1 | 4 | Insufficient |
+| Unclear extra accessory, pack count or coverage upgrade | 1 | 1 | 2 | 4 | Insufficient |
+| **Total** | **34** | **33** | **33** | **100** | **60 supported, 20 absent, 20 insufficient** |
+
+Use 80 distinct retained source variants for the supported and insufficient groups and one offer per removed identity. Include a supported offer with a blank title and complete structured evidence. For the four siblings sharing a title code, include an offer with that code and the distinguishing qualifier in prose. Include missing qualifiers with genuinely competing variants. Keep all offers eligible under [D15](../EVALUATION.md#offer-eligibility).
+
+### M2.1A generate reproducible inputs
+
+**First implementation slice.** Build only an offline generator, its focused checks and reproduction instructions. Use the [CSV layout](#m2-batch-contracts-revision-11) and [reader constraints](../../monitor_batch.py) without invoking packet preparation, which already computes suggestions. Write a new output directory with two CSVs, a separate construction ledger and a manifest. Stop before evidence review or scoring.
+
+- Version the recipe, fictional vocabulary, transformation order and seed (43). Use stable iteration, deterministic shuffles for both files and independent opaque text IDs. Keep target links, scenario codes and expected actions out of product fields, IDs and row order. Fix UTF-8 without BOM, comma, standard CSV quoting and LF. Include leading-zero IDs, Unicode, quoted commas, quotes and multiline text.
+- Record per offer the supplier, family, source identity, retained or removed status, transformations and original values. Record inventory membership, ID mappings, recipe and runtime versions, row counts, order and SHA-256 digests in the ledger or manifest. Keep variable run metadata such as timestamps outside reproducible bytes.
+- Independently parse two clean generations and require byte equality, exact headers, valid IDs, nonblank evidence, preserved cells, the full matrix and all inventory joins. Check for leakage, collisions and surviving aliases of removed variants. Exercise rejection of broken joins, duplicate IDs and count drift. Run the [offline suite](../../README.md#run-locally) and inspect the diff. No changes to the matcher or application.
+
+### M2.1A generation results (revision 16)
+
+**Implementation.** At base `b01583f`, preserved the pending revision 15 documentation. Added the standalone [generator](../../monitor_pilot.py), [construction tests](../../tests/test_monitor_pilot.py) and [reproduction instructions](../../README.md#generate-the-synthetic-monitor-pilot). Updated this plan and [STATE](../STATE.md). The M2 application and CSV contract are unchanged.
+
+**Recipe.** `synthetic-monitors-v1` fixes the vocabulary, source allocation and transformation order with a local random generator seeded at 43. The 50 families vary by model letter (15), region (15), condition (10) or package (10). The inventory holds 220 distinct combinations of model, condition and package. Withheld identities comprise six models, six regions, four conditions and four packages. All 50 families retain four catalog rows each.
+
+The ledger links each offer to its original inventory record. A null `catalog_id` marks a withheld source. The generator applies scenario edits before supplier formatting to avoid repeating hidden qualifiers in another field. The recorded steps and resulting fields allow cell checks in CSV order. It draws 300 distinct eight-digit text IDs independently of product values and shuffles both tables. During review, a conflict-only refresh rate was replaced with alternatives from the ordinary catalog vocabulary to avoid a shortcut. Template patterns and shared families still limit realism.
+
+**Checks.** With CPython 3.12.4, two clean CLI runs in separate processes produced four byte-identical files, including a repeat with `PYTHONHASHSEED=7`. Independently parsed both runs with the standard CSV reader and the M2 table reader. Verified every cell and ID in order, 19 catalog and 11 offer IDs with leading zeros, four blank titles with structured identifiers, 100 distinct source links (80 retained and 20 withheld), all 33 supplier/scenario cells and the manifest digests. The 34/33/33 supplier totals match revision 15.
+
+| Private artifact | SHA-256 |
+| --- | --- |
+| `catalog.csv` | `0196e1ee63e444602f774a74f7ce6833699227fe19b8b8de4b06c0fdd00cad45` |
+| `offers.csv` | `2b4e12f28233b3a4dd62850f697d6f272fec76e03a5034443cb80fee42ba2058` |
+| `construction.json` | `797907439ddf2704e53553bcd9aa9359bf0df114f8a5361a2907bd751f62a8d2` |
+| `manifest.json` | `ab8bfbfc8c071abd80e42008953b33c3ba1bb949d4ccb96cdc2f4161c2f993f6` |
+
+All five focused tests and all 125 offline Python tests passed. Negative checks covered broken source links, duplicate IDs and identities, membership and count drift, altered offer fields and existing destinations. Reviewed the diff and local links. These hashes identify the construction run only. The 60/20/20 evidence groups remain design targets. No pilot packet, predictions, pair labels, answer key or evidence freeze yet.
+
+### M2.1B validate evidence and freeze
+
+Derive a separate answer key from the **visible CSV fields** under [D17 v1.1](../EVALUATION.md#monitor-identity-policy-v1), without the ledger, suggestions or matcher helpers. Check all 200 references per offer. Use auditable family exclusions only where visible identifiers establish incompatibility. Inspect all plausible siblings, conflicts and possible aliases. Record the evidence fields and values, rationale, policy, origin, date and any AI assistance. Preserve pair judgments separately from offer outcomes.
+
+| Evidence group | Required finding across the catalog | Scripted M2 action |
+| --- | --- | --- |
+| Supported | Exactly one `same_variant`, all others `different_variant` | `match` with that original catalog ID |
+| Absent | All 200 pairs demonstrably different, then confirm complete removal against the ledger | `unresolved` |
+| Insufficient | No supported match and at least one `insufficient_evidence` pair | `unresolved` |
+
+Reconcile by original IDs only after the evidence pass. A retained source cannot justify filling a missing qualifier. A removed source alone cannot establish visible absence. Reject incomplete assessments, ambiguous exclusions, group drift or inconsistent keys. Correct the recipe and repeat A and B before prediction. Freeze both input hashes, ledger, answer key, matrix, protocol and code version together. Verify exact membership and hashes before each run. After exposure, preserve failures and version any correction as a new development run.
+
+### M2.1B evidence freeze (revision 17)
+
+**Scope and provenance.** At base `b01583f` with the pending M2.1A files preserved, the owner requested B only. Codex assessed both SHA-256-verified CSVs in a fresh context under [D15, D17 v1.1 and D18](../EVALUATION.md). Before exposure to the generator, its tests, case design or ledger, the AI recorded each offer's distinguishing evidence and any matching or conflicting sibling ID. A local script checked the readings, expanded the judgments and saved separate outcomes. No matcher, predictions, independent human review or final-test data informed the assessment.
+
+**Visible evidence.** All 100 offers were eligible, with zero exclusions and zero uncertain eligibility cases. Of 20,000 pairs, 19,878 were different, 60 agreed and 62 were unresolved. Different manufacturers or three-digit model stems ruled out 19,600 pairs. The visible title, code and available part fields showed no cross-family aliases. Of the 400 individually identified siblings, 278 differed by full model (171), stated condition (55) or package (52).
+
+| Visible uncertainty | Offers | Insufficient pairs | Basis |
+| --- | ---: | ---: | --- |
+| Missing region | 6 | 24 | Four suffixes fit each bare stem |
+| Conflicting refresh | 6 | 6 | Same full code with conflicting Hz, three other codes excluded |
+| Missing condition | 4 | 16 | Four explicit conditions remain possible |
+| Unspecified contents | 4 | 16 | No stated choice of quantity or extras |
+
+**Reconciliation.** The sealed offer findings were 60 unique matches, 20 all-different and 20 insufficient. After sealing, joined by original text IDs and checked the ledger against both ordered tables. All 220 inventory identities were distinct. Each all-different offer described a different fully withheld identity with no retained equivalent. All 60 supported IDs matched their sources, including four blank-title offers. Each of the 20 other retained sources remained among the unresolved pairs. No missing value was restored. All 33 [design cells](#case-design) agreed without changes. Supported/absent/insufficient totals were 20/7/7 for A, 20/7/6 for B and 20/6/7 for C.
+
+**Freeze.** The [protocol](../data/monitor-pilot-review-v1.txt) defines source locators, evidence fields, exclusions and reasons. The first three files below were hashed before reconciliation. Their original bytes and the initial assessment script remain private. The [replay](../../monitor_pilot_freeze.py) encodes only the observed distinctions for the pinned CSVs. It must reproduce those three files byte for byte before reading construction data. This reproduces the recorded assessment without providing a second independent review.
+
+| Private artifact | SHA-256 |
+| --- | --- |
+| `pairs.csv` | `bbc3604ba5e19ea88cf8e50484a8b82658b26f7c0f48ffe297975968260a6ea7` |
+| `outcomes.csv` | `03d010fd134b79d4fb82023760e398ac6b4c8ec6bc4ae7260818c91000bb6f9f` |
+| `protocol.txt` | `9e9c27c38422f0ce99ca354e7703d500fa6a1d4d8426843b5ee401215808e856` |
+| `judgments.csv` | `e2af4096a19c8ca2b2e4a2f105f2f59f1f7d245c6d0f30324f654ca7b1a741ad` |
+| `answer_key.csv` | `5c653286d0b42efd7c849071e5b11c574578c85bf46bf80f517c97781be43aa6` |
+| `matrix.csv` | `54cee9954d3425410c86c21b467ecd6ba938e31ecddb86e803e3056d2e8bfda7` |
+| `freeze.json` | `3f1b6a10fedae4b004d2d677c52ace705606d22dc96caab214e8b3db909f4ebc` |
+
+The original private checksum index covering the first three files and the initial script has SHA-256 `372ff491e1b405304a1e33cc0db3adcc030d64cadd526298ec94aa53b7c8d066`. The replay needs no private notes or script.
+
+The manifest binds the four [revision 16 inputs](#m21a-generation-results-revision-16), six evidence files and LF-normalized source hashes for the generator, replay and evaluation contract. The input and evidence digests cover exact bytes. Keep the seven freeze files together. Use [the published verification command](../../README.md#verify-the-synthetic-pilot-key) before every run. Reject drift even if a local manifest was regenerated. Join `judgments.csv` by both original IDs and `answer_key.csv` by offer ID. Only the 60 scripted `match` rows have a catalog ID. The 40 `unresolved` rows preserve the two distinct reasons through `group`.
+
+**Checks and limits.** With CPython 3.12.4 a clean CLI replay reproduced all 11 private files byte for byte. A separate check compared every expanded reason and label with the compact record and verified all offer and catalog ID combinations, hashes and matrix cells. All five [focused tests](../../tests/test_monitor_pilot_freeze.py) and all 130 offline tests passed. Negative checks included changed inputs, missing or extra files, changed labels, a rewritten key and manifest, and destination reuse. Reviewed the changes and local links. No recipe correction, pilot packet, suggestions, matching model calls or F1-S access. This establishes synthetic development expectations only. Steps C and D remain pending.
+
+### M2.1C measure the frozen shortlist
+
+Run [build_packet](../../monitor_batch.py) on the two CSVs alone. Save and hash the packet version and actual suggestions mapped to original IDs for all 100 offers before joining the key. Require exact offer and catalog membership and unique, valid IDs within each list. The [rule](../../title_review_shortlist.py) returns an unranked set of up to three. No usable title code, no qualifying row and more than three qualifiers all give empty lists. Distinguish those causes where verified. The full catalog remains accessible.
+
+- Report input and eligible counts, exclusions and uncertain eligibility. Report shortlist sizes 0–3 and total suggested pairs per 100 offers. Count supported targets included / 60 and missed / 60, separating empty lists from nonempty misses. Report supported pairs / all suggested pairs with different and insufficient pairs counted separately.
+- Report offers with any suggestion separately for controlled absences / 20 and insufficient evidence / 20. Inspect misses and misleading suggestions against the frozen evidence. Give counts and actual denominators overall, by supplier and by primary scenario. Mark zero denominators undefined. Do not rank the first displayed row or credit full-catalog access as a shortlist hit.
+- By policy, 100/100 require review and 0/100 are automatically accepted. Error among automatic acceptances is undefined. No shortlist result establishes absence or authorizes acceptance.
+
+### M2.1C shortlist results (revision 18)
+
+**Outcome.** The [pilot report](../m21-synthetic-pilot.md) records all denominators, supplier and scenario results, error analysis and artifact hashes. The unchanged shortlist included 22/60 supported variants. The 38 misses all had empty lists. Four qualifying siblings accounted for 18 misses, missing title codes for 12 and part-number formatting conflicts for eight. No controlled absence had a suggestion (0/20). Six insufficient cases (6/20) each showed one reference despite a refresh conflict. Keep operator approval for every case.
+
+**Execution.** At base `b01583f`, preserved the pending A and B files. Added the offline [evaluator](../../monitor_pilot_shortlist.py), [tests](../../tests/test_monitor_pilot_shortlist.py) and shared pilot report. Updated the [commands](../../README.md#measure-the-synthetic-shortlist), plan and [STATE](../STATE.md). Verified revision 17 before prediction and again before scoring. Sealed all lists with original IDs and packet version before joining evidence. No changes to application code, rules, key or evaluation criteria.
+
+**Checks.** With CPython 3.12.4 both runs produced five byte-identical files. Separately reconciled all 100 lists, causes and 15 aggregate rows. Inspected every supported miss and each insufficient suggestion. All five focused tests and all 135 offline tests passed. Checked drift rejection, invalid aliases and lists, nonempty misses, undefined rates, local links and the diff. The key remains AI-assisted synthetic development evidence. No browser rehearsal, model calls or F1-S access. Extend the same report after D.
+
+### M2.1D rehearse review, restart and export
+
+Use the [offline walkthrough](../../README.md#review-a-csv-batch-offline) with a fresh register. The [renderer](../../operator_review.py) embeds the catalog and 20,000 pair comparisons across 100 cases. The [importer](../../operator_decision_import.py) reparses the entire HTML for each decision. Capacity at this size is unknown.
+
+1. Prepare one full packet. Verify original order, alias mapping, agreement with C and access to all 200 references. Probe first, middle and last offers in the [form](../../operator-review.template.html). Also exercise the supported blank-title case outside suggestions and an unresolved inspection wherever they occur. Check raw fields, condition and response-time comparisons, draft save, download and import before scaling up. Follow step 2 for these imports and count them toward the batch.
+2. Script the frozen actions through the browser with cited nonempty fields on both sides, an inspected reference and a rationale. Use one `catalogmatch-decision-v1` download and normal import per offer. Check an identical retry and a rejected conflicting replacement. After 50 distinct imports including both actions, require 50 pending rows in a partial export. Regenerate from identical CSVs, restart without browser drafts and resume from pending IDs.
+3. Reconcile downloads, SQLite keys, evidence and comparison snapshots with both inputs. Require two byte-identical `catalogmatch-results-v1` exports to new paths, 100 ordered unique rows, 60 exact single-ID matches, 40 unresolved with empty arrays, zero pending and preserved rationales. Confirm changed bytes cannot reuse decisions. Never write directly to SQLite to complete the run.
+4. Record machine and software versions, HTML size, preparation, load and export times, per-import p50/p95, completed steps, failures and retries. Separate browser automation from processing time. Stop on resource or browser failure, lost evidence, packet mismatch or inconsistent state. Preserve the failing step and actual counts. Smaller packets may isolate a bottleneck but cannot pass the single-batch check.
+
+**Completion and limits.** Repeat the frozen shortlist and independently reconcile aggregates, inspect the diff and record one report with reproduction steps, failures and a recommended next action. Require A–D integrity and replay checks for completion. A failed gate leaves the pilot incomplete. Poor shortlist results are findings to report, with no minimum hit rate. Scripted agreement checks data transport only. Shared families and designed frequencies preclude estimates of supplier quality, production error, human effort or savings. M3 stays blocked regardless of outcome.
+
+### M2.1D rehearsal results (revision 19)
+
+**Outcome.** The [single pilot report](../m21-synthetic-pilot.md#operator-rehearsal) records two complete single-batch rehearsals, timings, hashes, limitations and the recommendation. Both checked all 100 downloads against a fresh register. Each restarted with 50 pending IDs and no browser drafts. Each final export preserved 60 exact single-ID matches and 40 unresolved rationales, in source order, with no pending rows. The changed CSV copy could not reuse the register. These are scripted transport checks. The measured shortlist result remains 22/60.
+
+**Scope.** At base `b01583f`, preserved the pending A–C work. Added a [Python driver](../../monitor_pilot_rehearsal.py), [Node.js browser worker](../../monitor-pilot-browser.cjs) and [offline checks](../../tests/test_monitor_pilot_rehearsal.py). Updated the [walkthrough](../../README.md#rehearse-the-synthetic-batch-in-chromium), report, plan and [STATE](../STATE.md). Used existing local Playwright and Chromium. No application, dependency, contract, key or matching changes. No model calls, supplier data or F1-S access.
+
+**Validation.** Rechecked the freeze and replayed all five shortlist files. Separately reconciled 15 aggregate rows. The first preparation attempt stopped on a driver field-name error before any form or import. Preserved that attempt, corrected the mapping and used new output directories. Both complete runs passed the six initial probes, retry and rejection controls, restart, read-only register audit and deterministic exports. The repeat kept Chromium diagnostics private. Three focused and all 138 offline tests passed. Checked local links, report values and the diff.
+
+## M2.2 explain shortlists and compare variants (revision 20)
+
+**Goal.** An operator should be able to tell why the batch form shows no suggestions, inspect the relevant differences without stepping through unrelated catalog rows and make an explicit decision using the original evidence. Revision 20 covered planning. The owner subsequently selected A only. Implement one selected slice at a time.
+
+**Evidence and scope.** The [pilot](../m21-synthetic-pilot.md#why-the-shortlist-was-empty) had 72 empty lists, including all 38 supported misses. The current [form](../../operator-review.template.html) gives all 72 the same message. The largest group comprised 34 offers with four qualifying references. Only 18 had a supported target, distinguished by package or quantity in ten cases and condition in eight. Eight others were controlled absences and eight lacked sufficient evidence. Increasing the cap would expose alternatives for all 16 of those offers too. Keep the cap at three and let the operator explicitly open a separate comparison.
+
+Preserve the [M2 contracts](#m2-batch-contracts-revision-11), [D17 v1.1](../EVALUATION.md#monitor-identity-policy-v1) and approval for every offer. Keep the CSVs, packet identity, title and identifier rules, unranked suggestion lists, full catalog, decision evidence, comparison snapshots, SQLite keys and export semantics unchanged. No new retrieval, identifier normalization, specification parser, ranking, model, infrastructure or dependency. Keep the non-batch demo working. Stop and discuss any required public contract, identity or evaluation change before proceeding.
+
+### M2.2A explain each shortlist outcome
+
+**Status: complete.** The batch form gives a concise Polish explanation and a next step. Use the first applicable row below. Counts are regression expectations from this pilot, never application constants.
+
+| State | Condition in rule order | Operator guidance | Pilot |
+| --- | --- | --- | ---: |
+| `no_code` | No usable code in the offer title | Check the model, part number and description, then browse the full catalog | 12 |
+| `no_title_match` | Offer codes exist, no catalog title has the same code set | Check the complete code and regional suffix. Catalog membership remains unknown | 18 |
+| `identifier_conflict` | Equal title codes exist, all such rows fail comparable identifier checks | Show how many rows were excluded and which identifier fields disagreed. Check spelling and separators against raw values | 8 |
+| `overflow` | More than three rows remain after identifier checks | Show the actual qualifying count and limit. Explain why the list is empty and direct the operator to compare condition and package | 34 |
+| Suggestions available | One to three rows remain | Show the count and remind the operator to check specifications, condition and contents before deciding | 28 |
+
+Use one Python pass over projected records for suggestions and their explanation in [the title rule](../../title_review_shortlist.py). Preserve the list-returning `suggest_for_review` API for existing callers. Reuse [title token and conflict checks](../../title_identifier_baseline.py), including their treatment of missing or ambiguous fields. Count equal title sets separately from surviving rows. For example, four title matches with one veto yield three suggestions. Keep [the pilot audit](../../monitor_pilot_shortlist.py) independent of the application. Never read its output, the key, ledger, family codes or labels to drive the UI.
+
+Pass only the needed display data from [batch preparation](../../monitor_batch.py) to the [renderer](../../operator_review.py). Use counts, field names and surviving aliases in catalog order. Keep this optional context out of persisted decisions and the existing `comparisons` object. Use the existing generic message if context is absent. Never infer absence, a data error or a confirmed match. A formatting difference can trigger a veto even when two codes identify the same item.
+
+**Acceptance.** Add offline fixtures with explicit expected reasons, counts and original suggestion order. Cover blank and code-free titles, multiple codes, unequal suffixes, missing identifiers, full and partial vetoes, punctuation differences, one through three survivors, four and more than four. Check the rendered messages on offer switches, the fallback and the legacy demo. Use [batch tests](../../tests/test_monitor_batch.py) and [demo tests](../../tests/test_operator_demo.py) first. Reproduce the [sealed shortlist](../../README.md#measure-the-synthetic-shortlist) before moving to B.
+
+### M2.2A explanation results (revision 21)
+
+**Implementation.** At base `b01583f`, preserved the pending pilot work. The [title rule](../../title_review_shortlist.py) computes the list and its context in one pass. The [identifier check](../../title_identifier_baseline.py) exposes every conflicting field and retains its Boolean API. Existing callers of `suggest_for_review` still receive a list. [Batch preparation](../../monitor_batch.py) adds optional `shortlist_context` to each case. It contains `empty_reason` (null when suggestions exist), `title_match_count` before vetoes, the union of `conflict_fields`, surviving aliases in `qualified` and the `limit`. The [form](../../operator-review.template.html) uses this context for display only. Earlier packets retain the generic fallback. Updated the [walkthrough](../../README.md#understand-an-empty-shortlist), this plan and [STATE](../STATE.md).
+
+**Pilot check.** Verified the [freeze](../../README.md#verify-the-synthetic-pilot-key) and repeated the [shortlist measurement](../../README.md#measure-the-synthetic-shortlist). All five files matched the [sealed M2.1C run](../m21-synthetic-pilot.md#reproduction-and-integrity) byte for byte. The result remains 22/60 supported hits. The generated HTML grew from 9,872,024 to 9,886,656 bytes. After excluding the new context, the entire embedded packet equaled the M2.1D packet, including its version, all 100 lists and 20,000 pair comparisons.
+
+**Browser check.** In offline Chromium 153.0.8010.12 with Playwright 1.62.1, captured visible messages and suggestion aliases for all 100 offers before comparing them by original ID with the audit. All counts and guidance agreed with the table above. Each selector retained 200 references. The eight identifier conflicts concerned part numbers. Four excluded one row and four excluded four rows. Verified all qualifying aliases in order, including 136 across the 34 overflows. Six conflicting singletons retained the normal reminder to check specifications.
+
+**Controls and limits.** Added [offline fixtures](../../tests/test_monitor_batch.py) for title sets, suffixes, comparable and ambiguous identifiers, partial vetoes, ordering and the cap. A browser check covered 16 additional cases, including larger counts, multi-field conflicts and both fallback messages. Checked all three legacy demo offers, the message at 390 px, switching offers and restoring a saved draft. A downloaded unresolved decision contained the original snapshots and no display context. The normal importer accepted it. All 141 offline tests passed. Checked local links and the diff. The comparison view and full post-change restart rehearsal remain pending. No new quality or usability claim follows from these checks.
+
+### M2.2B compare variants without making a decision
+
+**Status: ready after A.** Add a collapsible, read-only comparison next to the explanation. For overflow, show the offer and **all** surviving catalog rows in original order on demand. Keep these rows separate from suggestions. For one to three suggestions, allow the same view for those rows. For every state, keep the full selector and the currently inspected reference available. If inspection moves outside the group, show the inspected row separately without duplicating it or silently expanding the group. With no group, compare only the offer and the manually inspected reference.
+
+- Identify each reference by alias and original text ID. Put condition and explicit quantity or accessories in easy view. The CSV has no dedicated package or refresh field. Show the original description and title alongside manufacturer, full model, part number, condition and response time. Keep line breaks, units, suffixes and source field names. Mark missing values explicitly. Do not assign a package, read a missing condition from the other side or equate differing text with incompatible identities.
+- Make raw specifications easy to inspect even for a single suggestion. All [six conflicting singleton cases](../m21-synthetic-pilot.md#misleading-suggestions) need both stated refresh rates visible in context. Keep Hz distinct from response time in ms. A neutral reminder is sufficient. Do not claim automatic conflict detection.
+- Build the view from the current case on demand. Avoid another copy of the catalog or 20,000 pair snapshots. Render untrusted values as text. Use keyboard-accessible controls, visible focus, labeled rows and a layout that keeps long values readable on narrow screens. Do not rely on color alone.
+- Opening or closing the comparison must leave inspection, match selections, citations, rationale and unresolved state intact. An explicit inspect action uses the existing reference-change path, including draft capture. Only the decision controls select a match. Keep multi-select and clear any transient comparison state on offer change. Preserve saved drafts and allow an unresolved decision after inspection.
+
+**Acceptance.** Exercise all four empty states and nonempty lists in a browser. Include four-row examples with a supported package, a supported condition, a removed identity and an ambiguous qualifier. In a mixed fixture, show only the qualifying rows in the group and keep every rejected row reachable through the catalog. Test larger groups, duplicate-looking rows with distinct IDs, blank titles, multiline and hostile text, navigation outside the group, keyboard use, narrow screens and draft restoration. Check that the view adds no evidence selections or download fields.
+
+### M2.2C verify the form and decide what to keep
+
+**Depends on B.** Use [D18 development diagnostics](../EVALUATION.md#review-by-evaluation-purpose). Reproduce the [frozen key](../../README.md#verify-the-synthetic-pilot-key) and M2.1C baseline in private directories. In a separate read-only browser pass, record the displayed state, counts and ordered comparison IDs for each offer before joining the audit. Keep the [scripted decisions](../../monitor_pilot_rehearsal.py) separate from that pass and retain the [existing browser checks](../../monitor-pilot-browser.cjs). Record the following separately in the active plan.
+
+1. **Explanation fidelity.** Verify every reason and count by original offer ID against the sealed audit, including all 72 empty and 28 nonempty lists. Require identical catalog membership, aliases, packet version and suggestion digest. The reference result remains 22/60 hits. Access to a comparison row earns no retrieval credit.
+2. **Comparison coverage.** For all 34 overflow offers check exact membership and order of all 136 rows against the qualifying aliases mapped to original IDs. Check the 18 supported targets and the 8 absent and 8 insufficient controls separately. Confirm all six conflicting singletons show the original values. Record failures by cause and count, including any incorrect preselection or lost draft.
+3. **Transport regression.** Run the [offline suite](../../README.md#run-locally) and [full browser rehearsal](../../README.md#rehearse-the-synthetic-batch-in-chromium) with a fresh register. Require a restart with 50 pending, the same retry and rejection controls, preserved evidence and the [M2.1D partial and final export hashes](../m21-synthetic-pilot.md#rehearsal-artifacts). Expect the revised HTML to have a new hash. Require identical regeneration within the new version and report size, load and import timings alongside the baseline. Preserve failures and stop on mismatches.
+
+Accept the UI only after the functional and integrity checks pass. Record unresolved usability questions. Scripted checks cannot establish operator comprehension, speed or accuracy. A later human comparison would need its own tasks, participants and measures. No human study, supplier data, paid calls or F1-S access are in scope.
+
+**Planning checks.** At base `b01583f`, preserved the pending M2.1 files. Inspected the rule, batch pipeline, form, tests and rehearsal. Verified the existing M2.1C manifest and referenced hashes, then recounted all 100 audit rows and checked them against the saved suggestions. Updated only this plan and [STATE](../STATE.md). Checked local links and the documentation diff. No application changes, new predictions, browser run or tests in revision 20.
+
 ## M3 — Decide whether to enable automatic matching (blocked for release)
 
-The supplier pilot still lacks a [paired offer batch and catalog](000-feasibility.md#supplier-pilot-file-search-revision-66). The release decision also needs agreed error and review costs (O05), permitted data and independent human reference verification. M1 and M2 can proceed without these.
+The supplier pilot still lacks a [paired offer batch and catalog](000-feasibility.md#supplier-pilot-file-search-revision-66). The release decision also needs agreed error and review costs (O05), permitted data and independent human reference verification. The synthetic pilot cannot supply these prerequisites.
 
 With those inputs, agree the split and acceptance criteria before dependent work. Calibrate only on development products. Freeze a separate product-disjoint test with supported matches, verified absences, ambiguous offers and confusing variants. Keep F1-S sealed. Apply [D18](../EVALUATION.md#review-by-evaluation-purpose) and report [metrics](../EVALUATION.md#metrics) including retrieval recall, end-to-end errors, coverage, review load, runtime and cost with uncertainty. Measure operator time separately under uninterrupted conditions. Enable automation only if the agreed criteria are met. Otherwise retain review-only operation.
 
@@ -229,6 +424,8 @@ All nine [simulator tests](../../tests/test_decision_simulation.py) and the full
 
 All seven replay tests and the full 85-test offline suite passed. Checked all five report tables against the CLI output, verified its LF-normalized SHA-256, reviewed the diff and checked local links and anchors. The R46 provenance limitation recorded above still applies.
 
-**Next action.** Keep the completed M2 workflow review-only. Before [M3](#m3--decide-whether-to-enable-automatic-matching-blocked-for-release), identify the paired supplier files and confirm permitted use, review costs and evaluation criteria with the owner. No further inference is scheduled. Keep F1-S sealed.
-
 Revision 1 verified the [audit index](000-feasibility.md#acer-part-audit-and-f4-decision-revision-132). Revision 2 added M1.1 after the owner confirmed the RTX 3090 upgrade. The local driver reported 24 GiB of VRAM. Checked the protocol against the saved configuration, reviewed the documentation diff and verified relative links, anchors and whitespace.
+
+**Revision 15 planning checks.** At base `b01583f` the working tree was clean. Changed only this plan and [STATE](../STATE.md). Inspected M2 packet creation, shortlist, form, import and export. Reconciled all 11 scenario rows, supplier totals and evidence groups. Checked local links, anchors, whitespace and the documentation diff. No pilot implementation, data generation, tests or experiments.
+
+**Next action.** When [M2.2B](#m22b-compare-variants-without-making-a-decision) is selected, use `shortlist_context.qualified` to build the optional comparison from existing catalog records. Preserve the full selector, drafts, evidence and explicit operator approval. Keep F1-S sealed.

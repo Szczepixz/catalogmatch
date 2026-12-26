@@ -1,0 +1,51 @@
+CatalogMatch M2.1B visible review v1, 2026-12-25
+Synthetic development evidence under D15, D17 v1.1 and D18.
+Codex AI assessment in a fresh context. No independent human verification.
+Only the two verified CSVs supplied evidence. No construction information,
+predictions or application matching code used. AI read the records and
+specified each offer's discriminator and exceptions by original ID. A local
+script checked these readings and expanded the pair reasons and outcomes.
+
+offers.csv SHA-256 2b4e12f28233b3a4dd62850f697d6f272fec76e03a5034443cb80fee42ba2058
+catalog.csv SHA-256 0196e1ee63e444602f774a74f7ce6833699227fe19b8b8de4b06c0fdd00cad45
+All 100 records offer specific monitors or packages, including rows with
+incomplete qualifiers. All eligible, no exclusions or uncertain eligibility.
+
+Each pairs.csv row locates offers.csv by offer_id. Each sibling cell gives
+catalog_id:reason in catalog.csv. Preserve leading zeros. Evidence values
+are in the pinned source rows. Use manufacturer and model, falling back to
+title brand and first description line for prose. Check title and part_number
+when supplied. Uppercase codes and normalize PN spacing only. Read condition
+from condition or description, package from description and refresh from
+title or description. Empty means unstated. Catalog manufacturer, model,
+part_number and title agree. Catalog description gives resolution, refresh
+and package. Check stated size, panel, resolution and response_time (also
+in prose). Generic Monitor/Monitr spelling has no identity effect.
+
+For these rows the five-character model stem consists of a brand-specific
+two-letter prefix and three digits. Each remaining_196 set is the exact
+complement of the four listed IDs. Every excluded row differs in manufacturer
+or the numeric model stem. Full codes, title and available PN evidence
+show no alias across stems. Never exclude on a missing suffix.
+
+same_variant
+  agree             Complete model and brand agree, same condition and
+                    package, no stated conflicting specification.
+different_variant
+  other_family      Distinct brand or numeric model stem as above.
+  model             Explicitly distinct letter or regional endings.
+  condition         Mutually different stated sale conditions (sealed,
+                    unused open box, ex-display, private used or refurbished).
+  package           Explicitly different quantity or supplied accessory set.
+insufficient_evidence
+  suffix_unknown    Bare stem cannot identify a regional edition.
+  condition_unknown No condition given for a condition-specific reference.
+  package_unknown   Options, TBD or unspecified contents establish no package.
+  refresh_conflict  Identical full model but incompatible stated Hz.
+
+outcomes.csv separately lists all same and insufficient IDs per offer.
+All others are different. Supported requires one same and zero insufficient.
+Insufficient requires no same and at least one unresolved pair.
+All_different requires 200 exclusions and remains provisional until removal
+is independently checked against construction. No action inferred from
+retention or from catalog similarity.

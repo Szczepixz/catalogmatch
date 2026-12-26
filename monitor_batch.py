@@ -14,7 +14,7 @@ from alaska_monitor import invalid_constant, unique_keys
 from deterministic_baseline import project
 from operator_decision_import import validate
 from operator_review import render_form
-from title_review_shortlist import suggest_for_review
+from title_review_shortlist import review_shortlist
 
 
 PRODUCT_FIELDS = {
@@ -99,7 +99,7 @@ def build_packet(offers_path, catalog_path):
             "offer": offer,
             "catalog": catalog,
             "catalog_ids": catalog_ids,
-            "suggestions": suggest_for_review(project(offer), features),
+            **review_shortlist(project(offer), features),
         }
         for key, offer in offers.items()
     }

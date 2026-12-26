@@ -20,13 +20,17 @@ def title_codes(offer):
     }
 
 
-def field_conflict(offer, reference):
+def conflicting_fields(offer, reference):
+    """Name disagreements only where each side supplies one usable identifier."""
     for field in IDENTIFIER_FIELDS:
         left_status, left = identifier(offer[field])
         right_status, right = identifier(reference[field])
         if left_status == right_status == "available" and left != right:
-            return True
-    return False
+            yield field
+
+
+def field_conflict(offer, reference):
+    return any(conflicting_fields(offer, reference))
 
 
 def suggest(offer, catalog):
