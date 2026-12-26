@@ -105,7 +105,7 @@ def job_for(position, offer, catalog, aliases, suggestions, key, pairs):
     inverse = {v: k for k, v in aliases.items()}
     options = []
     for k in [*suggestions, *(k for k in catalog if k not in suggestions)]:
-        group = "sugestia" if k in suggestions else ("pozostały katalog" if suggestions else "katalog")
+        group = "Suggestion" if k in suggestions else ("Other Reference" if suggestions else "Catalog")
         options.append([inverse[k], f"{inverse[k]} · {k} · {group}"])
     return {"id": key["offer_id"], "position": position, "alias": inverse[cid],
             "match": match, "reason": reasons[siblings[cid]], "options": options,

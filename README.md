@@ -18,15 +18,15 @@ From the repository root, create a review form for three fictional offers. The d
 | Windows | `py -3.12 -m operator_demo catalogmatch-demo.html` |
 | Linux or macOS | `python3.12 -m operator_demo catalogmatch-demo.html` |
 
-Open `catalogmatch-demo.html` in your browser and choose **open-box**. Compare the condition fields. The other offers show a supported match and a missing model code. To rerun the demo, reopen the file or choose a new output path.
+Open `catalogmatch-demo.html` in your browser and choose **open-box** under **Supplier Offer**. Compare **Product Condition** on both sides. The other offers show a supported match and a missing model code. To rerun the demo, reopen the file or choose a new output path.
 
-<img src="docs/operator-review.png" width="540" alt="The Polish review form shows an open-box offer beside a new LX24 and records the condition mismatch as unresolved.">
+<img src="docs/operator-review.png" width="620" alt="The operator selects both condition fields and saves the open-box LX24 offer as unresolved because the catalog unit is new.">
 
 <details>
 <summary>Save a decision and check that importing it twice leaves one SQLite record</summary>
 
-1. Check **condition** on both sides. Choose **Nierozstrzygnięte** (unresolved), enter a reason and click **Zapisz decyzję** (save).
-2. Click **Pobierz zapisaną decyzję (JSON)** to download the draft. The browser save is local to the form. Importing the download records the decision in SQLite.
+1. Check **condition** on both sides. Choose **Leave Unresolved**, explain the difference under **Decision Rationale** and click **Save Decision**.
+2. Click **Download Decision (JSON)**. The browser saves a local draft. Importing the download records the decision in SQLite.
 3. Run this command twice, substituting the download path as needed. On Linux and macOS, use `python3.12` in place of `py -3.12`.
 
 ```powershell
@@ -93,6 +93,8 @@ py -3.12 -m unittest discover -s tests -v
 
 The [GitHub Actions workflow](.github/workflows/ci.yml) runs the offline Python tests and [Ruff checks](ruff.toml) on Linux for pushes and pull requests. The tests use synthetic inputs and the standard library. To run the optional lint step in a development environment, install `ruff==0.17.0` and run `ruff check .`.
 
+For the optional [variant comparison check](tests/operator-variants.cjs), run `node tests/operator-variants.cjs` with Python 3.12 and the [local Chromium setup](#rehearse-the-synthetic-batch-in-chromium) (tested with Node.js 24.19.0 and Playwright 1.62.1). It creates its own fictional CSVs, downloads two decisions and imports them into a temporary register.
+
 ### Try the decision simulator
 
 ```powershell
@@ -113,11 +115,19 @@ py -3.12 -m monitor_batch prepare examples/synthetic-monitors/offers.csv example
 
 Open `review.html` in your browser. The form embeds the full catalog for every offer, so use small batches and keep generated files private.
 
+Choose **0002** and expand **Compare Variants**. Compare the open-box offer with the new **R1**. Choose **R2** under **Catalog Reference** to see it separately under **Outside the Group**. Use **Inspect** to view **R1** again. Only **Mark as a Match** selects a match.
+
+The table shows all qualifying references in catalog order, even when the three-suggestion limit suppresses the list. With no group it shows the offer and the inspected reference. Scroll horizontally on narrow screens. Check the original title and description for quantities, accessories and refresh rates (Hz). Response time (ms) is a separate field.
+
+In this example from the [synthetic pilot](docs/m21-synthetic-pilot.md#why-the-shortlist-was-empty), four references share the same model and part number. Only **R193** includes the dock listed in the offer. The operator is inspecting it and has yet to select a match.
+
+<img src="docs/operator-variants.png" width="900" alt="Compare Variants shows four LU241 packages side by side. They include an extra desk arm, a webcam, the monitor alone or a dock.">
+
 <details>
 <summary>Review two offers, export a partial result and resume the batch</summary>
 
-1. Choose **0002** and inspect the suggested **R1 · screen-21**. Select the condition on both sides, choose **Nierozstrzygnięte** (unresolved), enter a reason, save and download the decision.
-2. Choose **0001** and the same reference. Select the matching model and condition fields on both sides, choose **Ta referencja pasuje** (this reference matches), enter a reason, save and download.
+1. Choose **0002** and inspect the suggested **R1 · screen-21**. Select the condition on both sides, choose **Leave Unresolved**, enter a rationale, save and download the decision.
+2. Choose **0001** and the same reference. Select the matching model and condition fields on both sides, choose **Mark as a Match**, enter a rationale, save and download.
 3. Check both drafts before importing. Substitute the download paths if needed. The filename uses the offer's position in the file. The decision retains the original ID.
 
 ```powershell
@@ -136,9 +146,9 @@ The batch form explains the result below the selectors. An empty list leaves the
 | No usable code in the offer title | Inspect the model, part number and description, then browse the catalog. |
 | No catalog title has the same code set | Check the complete code and regional suffix. Offer **0003** illustrates this case. |
 | Identifier differences excluded every title match | The message gives the number of excluded rows and names the conflicting fields. Compare the original spellings, spaces and hyphens. |
-| More than three rows qualified | The message gives the count after identifier checks and the limit. Compare condition, quantity and package contents in the full catalog. |
+| More than three rows qualified | The message gives the count after identifier checks and the limit. Expand **Compare Variants** to compare condition, quantity and package contents. |
 
-Regenerate older forms with the same input bytes and a new HTML path to see the [explanations](docs/plans/001-monitor-workflow.md#m22a-explanation-results-revision-21). The batch identity stays the same. Browser drafts may stay with the original file. Keep that file until you have reviewed and downloaded any drafts you need.
+To use the English interface with an older batch, regenerate the form from the same input bytes at a new HTML path. The batch identity stays the same. Source values and decision rationales retain their original language. Browser drafts may stay with the original file. Keep that file until you have reviewed and downloaded any drafts you need.
 
 ### Export and resume
 

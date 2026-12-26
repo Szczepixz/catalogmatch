@@ -7,7 +7,7 @@ const {chromium} = require('playwright');
 
 const [, , html, directory] = process.argv;
 const send = result => console.log(JSON.stringify(result));
-const missing = 'Brak informacji';
+const missing = 'Not Provided';
 
 async function review(page, job) {
   const query = page.locator('#query');
@@ -38,7 +38,7 @@ async function review(page, job) {
       cell.firstChild.textContent, cell.querySelector('small')?.textContent ?? null
     ])));
   const expected = Object.entries(job.comparison).map(([field, entries]) => [
-    [field === 'condition' ? 'Stan produktu' : 'Czas reakcji', null],
+    [field === 'condition' ? 'Product Condition' : 'Response Time', null],
     ...[entries.offer, entries.reference].map(entry => [entry.value ?? missing, entry.field])
   ]);
   assert.deepEqual(cells, expected);
@@ -47,11 +47,11 @@ async function review(page, job) {
   await action.check();
   await page.locator('#reason').fill(job.reason);
   await page.locator('form button').click();
-  assert.equal(await page.locator('#status').textContent(), 'Zapisano decyzję w tej przeglądarce.');
+  assert.equal(await page.locator('#status').textContent(), 'Decision saved in this browser.');
   // Reopen the case to exercise restoration before downloading the stored draft.
   await query.selectOption({index: job.position === 1 ? 1 : 0});
   await query.selectOption(job.id);
-  assert.equal(await page.locator('#status').textContent(), 'Odczytano zapisaną decyzję.');
+  assert.equal(await page.locator('#status').textContent(), 'Saved decision restored.');
   assert.equal(await ref.inputValue(), job.alias);
   assert.equal(await action.isChecked(), true);
   assert.equal(await page.locator('#reason').inputValue(), job.reason);

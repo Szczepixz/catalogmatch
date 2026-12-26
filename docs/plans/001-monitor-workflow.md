@@ -1,7 +1,7 @@
 # Stage 001: evaluated monitor review workflow
 
-- Revision: 22, 2026-12-26
-- Status: M1, M1.1, M2, M2.1A–D, M2.2A and the decision validation fixes complete. M2.2B ready. M3 blocked for release.
+- Revision: 24, 2026-12-26
+- Status: M1, M1.1, M2, M2.1A–D, M2.2A–B, the decision validation fixes and M2.2B.1 complete. M2.2C ready. M3 blocked for release.
 - Goal: process a batch against a supplied catalog, explain which offers require review and measure what would happen if suggestions were accepted.
 
 ## Direction
@@ -343,15 +343,15 @@ Use the [offline walkthrough](../../README.md#review-a-csv-batch-offline) with a
 
 ## M2.2 explain shortlists and compare variants (revision 20)
 
-**Goal.** An operator should be able to tell why the batch form shows no suggestions, inspect the relevant differences without stepping through unrelated catalog rows and make an explicit decision using the original evidence. Revision 20 covered planning. The owner subsequently selected A only. Implement one selected slice at a time.
+**Goal.** An operator should be able to tell why the batch form shows no suggestions, inspect the relevant differences without stepping through unrelated catalog rows and make an explicit decision using the original evidence. Implement one selected slice at a time.
 
-**Evidence and scope.** The [pilot](../m21-synthetic-pilot.md#why-the-shortlist-was-empty) had 72 empty lists, including all 38 supported misses. The current [form](../../operator-review.template.html) gives all 72 the same message. The largest group comprised 34 offers with four qualifying references. Only 18 had a supported target, distinguished by package or quantity in ten cases and condition in eight. Eight others were controlled absences and eight lacked sufficient evidence. Increasing the cap would expose alternatives for all 16 of those offers too. Keep the cap at three and let the operator explicitly open a separate comparison.
+**Evidence and scope.** The [pilot](../m21-synthetic-pilot.md#why-the-shortlist-was-empty) had 72 empty lists, including all 38 supported misses. The original form gave all 72 the same message. The largest group comprised 34 offers with four qualifying references. Only 18 had a supported target, distinguished by package or quantity in ten cases and condition in eight. Eight others were controlled absences and eight lacked sufficient evidence. Increasing the cap would expose alternatives for all 16 of those offers too. Keep the cap at three and let the operator explicitly open a separate comparison.
 
 Preserve the [M2 contracts](#m2-batch-contracts-revision-11), [D17 v1.1](../EVALUATION.md#monitor-identity-policy-v1) and approval for every offer. Keep the CSVs, packet identity, title and identifier rules, unranked suggestion lists, full catalog, decision evidence, comparison snapshots, SQLite keys and export semantics unchanged. No new retrieval, identifier normalization, specification parser, ranking, model, infrastructure or dependency. Keep the non-batch demo working. Stop and discuss any required public contract, identity or evaluation change before proceeding.
 
 ### M2.2A explain each shortlist outcome
 
-**Status: complete.** The batch form gives a concise Polish explanation and a next step. Use the first applicable row below. Counts are regression expectations from this pilot, never application constants.
+**Status: complete.** The batch form gives a concise explanation and a next step in English as of [M2.2B.1](#m22b1-english-operator-interface-revision-24). Use the first applicable row below. Counts are regression expectations from this pilot, never application constants.
 
 | State | Condition in rule order | Operator guidance | Pilot |
 | --- | --- | --- | ---: |
@@ -385,11 +385,11 @@ Pass only the needed display data from [batch preparation](../../monitor_batch.p
 
 **Browser replay.** Reproduced the [synthetic shortlist](../m21-synthetic-pilot.md#reproduction-and-integrity) and the [published export digests](../m21-synthetic-pilot.md#rehearsal-artifacts) with Playwright 1.62.1 and Chrome 159.0.8154.113. The script imported 100 decisions, restarted with 50 pending and produced identical final exports. All four shortlist report digests matched. The result remains 22/60 supported targets. No new model run or quality estimate.
 
-**CI.** On pushes and pull requests, the [workflow](../../.github/workflows/ci.yml) runs offline tests and [Ruff](../../ruff.toml) on Linux with Python 3.12. Pinned [checkout](https://github.com/actions/checkout/commit/3d3c42e5aac5ba805825da76410c181273ba90b1) and [setup-python](https://github.com/actions/setup-python/commit/6d4fd22b20465ccc0f7354476588e8df7c9ca0e0). Ruff 0.17.0 reported 87 diagnostics with its defaults, including 36 import-order findings. The initial CI scope covers E4, E7, E9 and F across all Python files. Those checks and actionlint 1.7.12 passed locally. The first hosted run is pending publication. M2.2B remains a separate task.
+**CI.** On pushes and pull requests, the [workflow](../../.github/workflows/ci.yml) runs offline tests and [Ruff](../../ruff.toml) on Linux with Python 3.12. Pinned [checkout](https://github.com/actions/checkout/commit/3d3c42e5aac5ba805825da76410c181273ba90b1) and [setup-python](https://github.com/actions/setup-python/commit/6d4fd22b20465ccc0f7354476588e8df7c9ca0e0). Ruff 0.17.0 reported 87 diagnostics with its defaults, including 36 import-order findings. The initial CI scope covers E4, E7, E9 and F across all Python files. Those checks and actionlint 1.7.12 passed locally. [Hosted CI](https://github.com/Szczepixz/catalogmatch/actions/runs/51960263402) passed for `509321d` before M2.2B.
 
 ### M2.2B compare variants without making a decision
 
-**Status: ready after A.** Add a collapsible, read-only comparison next to the explanation. For overflow, show the offer and **all** surviving catalog rows in original order on demand. Keep these rows separate from suggestions. For one to three suggestions, allow the same view for those rows. For every state, keep the full selector and the currently inspected reference available. If inspection moves outside the group, show the inspected row separately without duplicating it or silently expanding the group. With no group, compare only the offer and the manually inspected reference.
+**Status: complete.** Add a collapsible, read-only comparison next to the explanation. For overflow, show the offer and **all** surviving catalog rows in original order on demand. Keep these rows separate from suggestions. For one to three suggestions, allow the same view for those rows. For every state, keep the full selector and the currently inspected reference available. If inspection moves outside the group, show the inspected row separately without duplicating it or silently expanding the group. With no group, compare only the offer and the manually inspected reference.
 
 - Identify each reference by alias and original text ID. Put condition and explicit quantity or accessories in easy view. The CSV has no dedicated package or refresh field. Show the original description and title alongside manufacturer, full model, part number, condition and response time. Keep line breaks, units, suffixes and source field names. Mark missing values explicitly. Do not assign a package, read a missing condition from the other side or equate differing text with incompatible identities.
 - Make raw specifications easy to inspect even for a single suggestion. All [six conflicting singleton cases](../m21-synthetic-pilot.md#misleading-suggestions) need both stated refresh rates visible in context. Keep Hz distinct from response time in ms. A neutral reminder is sufficient. Do not claim automatic conflict detection.
@@ -398,9 +398,25 @@ Pass only the needed display data from [batch preparation](../../monitor_batch.p
 
 **Acceptance.** Exercise all four empty states and nonempty lists in a browser. Include four-row examples with a supported package, a supported condition, a removed identity and an ambiguous qualifier. In a mixed fixture, show only the qualifying rows in the group and keep every rejected row reachable through the catalog. Test larger groups, duplicate-looking rows with distinct IDs, blank titles, multiline and hostile text, navigation outside the group, keyboard use, narrow screens and draft restoration. Check that the view adds no evidence selections or download fields.
 
+### M2.2B comparison results (revision 23)
+
+**Implementation.** The [batch form](../../operator-review.template.html) builds the table only when expanded. It reads `shortlist_context.qualified` in order, falling back to suggestions for older packets. The offer stays visible while references scroll. An inspected reference outside the group gets a separate column. Inspection uses the same draft capture as the catalog selector. The [walkthrough](../../README.md#review-a-csv-batch-offline) illustrates the distinction between inspection and selection. No Python, packet, suggestion, snapshot or storage changes.
+
+**Regression checks.** All 144 Python tests and Ruff 0.17.0 passed locally. The separate [Playwright check](../../tests/operator-variants.cjs) passed offline in Chromium 153.0.8010.12 and Chrome 159.0.8154.113 using Node.js 24.19.0 and Playwright 1.62.1. It covered the four empty states, one to five qualifying rows, vetoes, duplicate-looking records, hostile text, draft restoration and explicit decisions. The importer accepted both the multi-match and unresolved downloads. The sample and demo packets matched the originals at `509321d`. Repeating the sample `0002` inspection with and without the new view gave byte-identical decision JSON.
+
+**Targeted pilot check.** Used only [synthetic input](../../monitor_pilot.py) positions 45, 49, 26, 8, 36, 41, 59, 63, 68, 92, 23, 25 and 13 with all 200 catalog rows. Checked selector order, aliases, IDs and all seven displayed fields against the CSVs. The six four-row groups covered package, condition, removed identity, uncertain package, quantity and missing condition. All six conflicting singletons kept both refresh rates in context. The blank title allowed manual comparison.
+
+**Corrections and limits.** A long ID obscured the values at 390 px. Tab left a focused button partly clipped at 681 px. The form now unpins tall headers and reveals the focused column. Checked keyboard navigation at seven widths from 320 to 1360 px, a separate 200-reference group, both legacy messages, an older saved draft and all three demo cases. Repeated the browser test in a clean copy without private files. Checked local links and the diff. Human usability remains unmeasured. The full frozen replay belongs to C.
+
+### M2.2B.1 English operator interface (revision 24)
+
+**Complete.** The owner selected English for the product. The shared [form](../../operator-review.template.html) now uses English for both modes, including accessibility labels, counts, validation and local storage messages. The [README](../../README.md) shows the saved open-box demo and a four-package comparison from synthetic offer `08215558`. The [rehearsal driver](../../monitor_pilot_rehearsal.py) and [browser worker](../../monitor-pilot-browser.cjs) expect English labels. The [M2.1D source digests](../m21-synthetic-pilot.md#rehearsal-artifacts) identify the earlier drivers, verified at `509321d`.
+
+**Checks.** All 145 offline Python tests, including the [selector checks](../../tests/test_monitor_pilot_rehearsal.py), and Ruff 0.17.0 passed. The [Playwright regression](../../tests/operator-variants.cjs) passed with a Polish browser locale in Chromium 153 and Chrome 159. A two-offer rehearsal checked suggested and manual references through SQLite import. Each embedded packet matched its pre-translation version for the demo, sample batch and 13-offer subset. Demo and batch downloads with a multiline Polish rationale matched the earlier JSON byte for byte. Checked legacy drafts, failure messages, the diff, local links and both screenshots in a local README preview. The full frozen replay remains pending.
+
 ### M2.2C verify the form and decide what to keep
 
-**Depends on B.** Use [D18 development diagnostics](../EVALUATION.md#review-by-evaluation-purpose). Reproduce the [frozen key](../../README.md#verify-the-synthetic-pilot-key) and M2.1C baseline in private directories. In a separate read-only browser pass, record the displayed state, counts and ordered comparison IDs for each offer before joining the audit. Keep the [scripted decisions](../../monitor_pilot_rehearsal.py) separate from that pass and retain the [existing browser checks](../../monitor-pilot-browser.cjs). Record the following separately in the active plan.
+**Ready after M2.2B.1.** Use [D18 development diagnostics](../EVALUATION.md#review-by-evaluation-purpose). Reproduce the [frozen key](../../README.md#verify-the-synthetic-pilot-key) and M2.1C baseline in private directories. In a separate read-only browser pass, record the displayed state, counts and ordered comparison IDs for each offer before joining the audit. Keep the [scripted decisions](../../monitor_pilot_rehearsal.py) separate from that pass and retain the [existing browser checks](../../monitor-pilot-browser.cjs). Record the following separately in the active plan.
 
 1. **Explanation fidelity.** Verify every reason and count by original offer ID against the sealed audit, including all 72 empty and 28 nonempty lists. Require identical catalog membership, aliases, packet version and suggestion digest. The reference result remains 22/60 hits. Access to a comparison row earns no retrieval credit.
 2. **Comparison coverage.** For all 34 overflow offers check exact membership and order of all 136 rows against the qualifying aliases mapped to original IDs. Check the 18 supported targets and the 8 absent and 8 insufficient controls separately. Confirm all six conflicting singletons show the original values. Record failures by cause and count, including any incorrect preselection or lost draft.
@@ -438,4 +454,4 @@ Revision 1 verified the [audit index](000-feasibility.md#acer-part-audit-and-f4-
 
 **Revision 15 planning checks.** At base `b01583f` the working tree was clean. Changed only this plan and [STATE](../STATE.md). Inspected M2 packet creation, shortlist, form, import and export. Reconciled all 11 scenario rows, supplier totals and evidence groups. Checked local links, anchors, whitespace and the documentation diff. No pilot implementation, data generation, tests or experiments.
 
-**Next action.** When [M2.2B](#m22b-compare-variants-without-making-a-decision) is selected, use `shortlist_context.qualified` to build the optional comparison from existing catalog records. Preserve the full selector, drafts, evidence and explicit operator approval. Keep F1-S sealed.
+**Next action.** [M2.2C](#m22c-verify-the-form-and-decide-what-to-keep) is ready for selection. Verify the English form against the frozen pilot separately from the restart and export rehearsal. Keep F1-S sealed.

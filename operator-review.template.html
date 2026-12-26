@@ -1,28 +1,80 @@
 <!doctype html>
-<html lang="pl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CatalogMatch · Decyzja operatora</title>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CatalogMatch · Product Matching Review</title>
 <style>
 *{box-sizing:border-box}body{margin:0 auto;max-width:1280px;padding:24px;background:#f2f5f4;color:#172e32;font:16px/1.5 "Segoe UI",sans-serif}header{font-weight:700;color:#126557;border-bottom:1px solid #becdc8;padding-bottom:12px}h1{font-size:30px;margin:18px 0}h2{font-size:18px;margin:0 0 8px}main{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:16px 0}section,fieldset{min-width:0;background:white;border:1px solid #ccd7d3;border-radius:8px;padding:14px}select,button,textarea{font:inherit;padding:6px;border:1px solid #859b93;border-radius:4px}select{max-width:100%}button{background:#145e50;color:white;padding:8px 18px;cursor:pointer}article{max-height:42vh;overflow:auto}article label{display:block;border-top:1px solid #e0e7e4;padding:7px;overflow-wrap:anywhere;white-space:pre-wrap}small{display:block;color:#46605b}textarea{display:block;width:100%;margin-bottom:8px}output{display:block;margin-top:8px;font-weight:600}@media(max-width:680px){main{grid-template-columns:1fr}body{padding:10px}}
 table{margin-top:16px;width:100%;border-collapse:collapse;background:white}td,th{text-align:left;padding:8px;border-bottom:1px solid #ccd7d3}thead{background:#e2ede9}
 td,#summary,#status{overflow-wrap:anywhere}
 #suggestions:not(:empty){margin-top:12px;padding:10px 14px;border-left:3px solid #397467;background:#e2ede9;font-size:15px}
-#suggestions strong{display:block}</style>
-<header>CatalogMatch</header><h1>Porównanie ofert</h1>
-<label>Oferta dostawcy <select id="query"></select></label>
-<label>Referencja katalogowa <select id="ref"></select></label>
+#suggestions strong{display:block}
+:focus-visible{outline:3px solid #1666a3;outline-offset:2px}
+#selectors{display:flex;flex-wrap:wrap;gap:8px 20px}
+#selectors label{min-width:0}
+#variants{margin-top:10px;border:1px solid #bdcfc9;border-radius:8px;background:white}
+#variants summary{padding:10px 14px;cursor:pointer;font-weight:600;color:#145e50}
+#variants summary:hover{background:#f4f9f7;border-radius:8px}
+#variantScope{font-size:14px;font-weight:400;color:#46605b;margin-left:10px}
+#variants p{margin:0 14px 12px;font-size:14px;color:#36534c}
+#variantScroll{--label:152px;overflow:auto;max-height:75vh;border-radius:0 0 8px 8px}
+#variantTable{margin:0;table-layout:fixed;border-collapse:separate;border-spacing:0;
+ min-width:calc(var(--records) * 174px + var(--label));font-size:14px;line-height:1.4}
+#variantTable :is(th,td){vertical-align:top;padding:9px 10px;overflow-wrap:anywhere;border-right:1px solid #dfe8e5}
+#variantTable tr>*:first-child{width:var(--label);position:sticky;left:0;background:#f4f7f6}
+#variantTable tr>*:nth-child(2){position:sticky;left:var(--label);background:#eff8f5;border-right:2px solid #98bbb1}
+#variantTable thead th{position:sticky;z-index:1;vertical-align:middle;background:#e2ede9;border-top:1px solid #ccd7d3}
+#variantTable.pinned thead,#variantTable.pinned thead th{top:0}
+#variantTable thead th:first-child,#variantTable thead th:nth-child(2){z-index:2;background:#d7e9e3}
+#variantTable small{font-weight:400;font-size:13px}
+#variantTable .fieldName{text-transform:capitalize}
+#variantTable td,#variantTable bdi{white-space:pre-wrap}
+#variantTable .missing{color:#596c67;font-style:italic}
+#variantTable .outside{border-left:2px solid #9faeaa;background:#f5f6f7}
+#variantTable button{display:block;margin-top:6px;padding:4px 10px;background:white;border-color:#62978c;color:#145e50;font-weight:600}
+#variantTable button:hover{background:#f4f9f7}
+#variantTable button[aria-current]{background:#145e50;color:white;cursor:default}
+@media(max-width:680px){
+ #selectors label{display:grid;width:100%;gap:3px}
+ #selectors select{min-width:0;width:100%}
+ #variantScope{display:block;margin-left:19px}
+ #variantScroll{scroll-snap-type:x mandatory;scroll-padding-left:50%}
+ #variantTable{display:block;min-width:100%;width:calc(var(--records) * 50%)}
+ #variantTable thead,#variantTable tbody{display:block}
+ #variantTable thead{position:sticky;z-index:1}
+ #variantTable tr{display:grid;grid-template-columns:repeat(var(--records),minmax(0,1fr))}
+ #variantTable thead th:first-child{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ #variantTable tbody th:first-child{grid-column:1 / span 2;width:auto;padding:5px 9px}
+ #variantTable tbody small{display:inline;margin-left:8px}
+ #variantTable tr>*:nth-child(2){grid-column:1;left:0}
+ #variantTable thead th:nth-child(n+3){scroll-snap-align:start}
+}
+</style>
+<header>CatalogMatch</header><h1>Product Matching Review</h1>
+<div id="selectors">
+<label>Supplier Offer <select id="query"></select></label>
+<label>Catalog Reference <select id="ref"></select></label>
+</div>
 <div id="suggestions" role="status" aria-atomic="true"></div>
-<table aria-label="Porównanie parametrów"><thead><tr><th>Parametr</th><th>Oferta dostawcy</th><th>Referencja</th></tr></thead><tbody id="comparison"></tbody></table>
-<main><section><h2>Oferta dostawcy</h2><article id="left"></article></section><section><h2>Referencja</h2><article id="right"></article></section></main>
-<form><fieldset><legend>Decyzja operatora</legend><p>Zaznacz pola po obu stronach, które uzasadniają decyzję.</p>
-<label><input type="checkbox" id="pairMatch"> Ta referencja pasuje</label>
-<label><input type="checkbox" id="unresolved"> Nierozstrzygnięte</label><p id="summary"></p>
-<label><small>Uzasadnienie</small><textarea required id="reason" rows="2"></textarea></label>
-<button>Zapisz decyzję</button><output aria-live="polite" id="status"></output></fieldset></form><p><button id="download" type="button">Pobierz zapisaną decyzję (JSON)</button></p>
+<details id="variants" hidden>
+ <summary>Compare Variants <span id="variantScope"></span></summary>
+ <p>Check the title and description for refresh rate (Hz). Review response time (ms) separately. Inspecting a reference does not mark it as a match.
+  <strong id="variantHint" hidden>Scroll horizontally to see more references.</strong></p>
+ <div id="variantScroll" tabindex="0" role="region" aria-label="Variant comparison">
+  <table id="variantTable" aria-label="Source fields for the offer and catalog references"></table>
+ </div>
+</details>
+<table aria-label="Offer and reference comparison"><thead><tr><th>Attribute</th><th>Supplier Offer</th><th>Catalog Reference</th></tr></thead><tbody id="comparison"></tbody></table>
+<main><section><h2>Supplier Offer</h2><article id="left"></article></section><section><h2>Catalog Reference</h2><article id="right"></article></section></main>
+<form><fieldset><legend>Review Decision</legend><p>Select the fields on both sides that support your decision.</p>
+<label><input type="checkbox" id="pairMatch"> Mark as a Match</label>
+<label><input type="checkbox" id="unresolved"> Leave Unresolved</label><p id="summary"></p>
+<label><small>Decision Rationale</small><textarea required id="reason" rows="2"></textarea></label>
+<button>Save Decision</button><output aria-live="polite" id="status"></output></fieldset></form><p><button id="download" type="button">Download Decision (JSON)</button></p>
 <script type="application/json" id="packet">PACKET_JSON</script>
 <script>
 'use strict';
 const data=JSON.parse(document.querySelector('#packet').textContent);
 const batch=data.version.startsWith('monitor-batch-v1-');
+const missing='Not Provided';
 const byId=id=>document.getElementById(id);
 const query=byId('query'), ref=byId('ref'), form=document.querySelector('form');
 const key=()=> 'catalogmatch-operator-v1-'+data.version+'-'+query.value;
@@ -37,7 +89,7 @@ function fields(side,record,selected=[]){
   const value=typeof record[k]==='string'?record[k]:JSON.stringify(record[k]);
   box.type='checkbox';box.value=k;box.checked=selected.includes(k);name.textContent=k;
   box.disabled=batch&&!value.trim();
-  label.append(box,name,document.createTextNode('\n'+(box.disabled?'Brak informacji':value)));panel.append(label);
+  label.append(box,name,document.createTextNode('\n'+(box.disabled?missing:value)));panel.append(label);
  }
 }
 let drafts={}, inspected;
@@ -47,7 +99,7 @@ function capture(){
 }
 function summarize(){
  const letters=Object.keys(current().catalog).filter(k=>drafts[k]?.match);
- byId('summary').textContent='Pasujące referencje: '+(letters.map(referenceLabel).join(', ')||'brak');
+ byId('summary').textContent=letters.length?'Selected matches · '+letters.map(referenceLabel).join(', '):'No matches selected.';
 }
 function comparisonFor(letter){
  return current().comparisons[letter];
@@ -60,11 +112,10 @@ function showComparison(){
  body.replaceChildren();
  for(const [key,pair] of Object.entries(comparisonFor(inspected))){
   const row=body.insertRow();
-  row.insertCell().textContent=key==='condition'?'Stan produktu':'Czas reakcji';
+  row.insertCell().textContent=key==='condition'?'Product Condition':'Response Time';
   for(const entry of [pair.offer,pair.reference]){
    const cell=row.insertCell();
-   cell.textContent=entry.value??'Brak informacji';
-   if(!batch && key==='condition' && /^New:/i.test(entry.value))cell.textContent='Nowy';
+   cell.textContent=entry.value??missing;
    if(entry.field){
     const source=document.createElement('small');
     source.textContent=entry.field;
@@ -73,9 +124,122 @@ function showComparison(){
   }
  }
 }
+const variants=byId('variants');
+const variantTable=byId('variantTable');
+const variantScroll=byId('variantScroll');
+// Add a display label only where it differs from the original field name.
+const variantFields=[
+ ['<page title>','Title'],['description'],['condition','Product Condition'],
+ ['response time'],['manufacturer'],['model name','Model'],
+ ['manufacturer part number','Part Number']
+];
+function revealVariant(column){
+ // Keep the entire reference visible between the pinned offer and the scroll edge.
+ const start=column.parentElement.cells[1].getBoundingClientRect().right;
+ const end=variantScroll.getBoundingClientRect().left+variantScroll.clientWidth;
+ const {left,right}=column.getBoundingClientRect();
+ if(left<start)variantScroll.scrollLeft+=left-start;
+ else if(right>end)variantScroll.scrollLeft+=right-end;
+}
+function variantHeading(alias,outside){
+ const heading=document.createElement('th');
+ heading.scope='col';
+ const name=document.createElement('bdi');
+ name.textContent=alias?referenceLabel(alias):query.value;
+ if(!alias){
+  heading.append('Supplier Offer',document.createElement('br'),name);
+  return heading;
+ }
+ if(outside){
+  heading.className='outside';
+  const note=document.createElement('small');
+  note.textContent='Outside the Group';
+  heading.append(note);
+ }
+ const button=document.createElement('button');
+ button.type='button';
+ button.textContent=alias===inspected?'Currently Viewing':'Inspect';
+ heading.setAttribute('aria-label',(outside?'Outside the Group · ':'')+name.textContent);
+ button.setAttribute('aria-label',button.textContent+' '+name.textContent);
+ button.onfocus=()=>{
+  if(button.matches(':focus-visible'))revealVariant(heading);
+ };
+ if(alias===inspected){
+  button.setAttribute('aria-current','true');
+  button.setAttribute('aria-disabled','true');
+ }else{
+  button.onclick=()=>{
+   ref.value=alias;
+   changeReference();
+   variantTable.querySelector('[aria-current]').focus();
+  };
+ }
+ heading.append(name,button);
+ return heading;
+}
+function fitVariants(){
+ if(!variants.open||!variantTable.tHead)return;
+ // A wrapped ID can otherwise cover every value on a small screen.
+ variantTable.classList.toggle('pinned',variantTable.tHead.offsetHeight<variantScroll.clientHeight/2);
+ byId('variantHint').hidden=variantScroll.scrollWidth<=variantScroll.clientWidth;
+}
+function showVariants(){
+ if(!batch)return;
+ const {offer,catalog,shortlist_context,suggestions}=current();
+ const group=shortlist_context?.qualified??suggestions;
+ const extra=!group.includes(inspected);
+ const outside=group.length>0&&extra;
+ byId('variantScope').textContent=group.length
+  ?group.length+' in this group'+(outside?' · '+inspected+' outside the group':'')
+  :'Offer and current reference';
+ variantTable.replaceChildren();
+ if(!variants.open)return;
+
+ // The inspected reference never changes membership or the order of the group.
+ const columns=[null,...group];
+ if(extra)columns.push(inspected);
+ variantTable.style.setProperty('--records',columns.length);
+ const header=variantTable.createTHead().insertRow();
+ const field=document.createElement('th');
+ field.scope='col';
+ field.textContent='Source Field';
+ header.append(field);
+ for(const alias of columns)header.append(variantHeading(alias,outside&&alias===inspected));
+
+ const body=variantTable.createTBody();
+ for(const [key,label] of variantFields){
+  const row=body.insertRow();
+  const heading=document.createElement('th');
+  heading.scope='row';
+  if(label){
+   const source=document.createElement('small');
+   source.textContent=key;
+   heading.append(label,' ',source);
+  }else{
+   heading.className='fieldName';
+   heading.textContent=key;
+  }
+  row.append(heading);
+  for(const alias of columns){
+   const value=(alias?catalog[alias]:offer)[key];
+   const cell=row.insertCell();
+   if(outside&&alias===inspected)cell.className='outside';
+   if(value?.trim())cell.textContent=value;
+   else{
+    cell.classList.add('missing');
+    cell.textContent=missing;
+   }
+  }
+ }
+ fitVariants();
+}
+variants.hidden=!batch;
+variants.ontoggle=showVariants;
+window.addEventListener('resize',fitVariants);
 function compare(){
  inspected=ref.value;
  showComparison();
+ showVariants();
  const draft=drafts[inspected];
  fields('left',current().offer,draft?.left);
  fields('right',current().catalog[inspected],draft?.right);
@@ -89,47 +253,45 @@ function showSuggestions(suggestions,context){
   heading.textContent=title;
   panel.replaceChildren(heading,tip);
  }
- function positions(count){
-  const form=new Intl.PluralRules('pl').select(count);
-  return count+' '+({one:'pozycję',few:'pozycje',many:'pozycji'}[form]);
- }
  if(context && suggestions.length){
-  return explain(suggestions.length===1?'1 sugestia do sprawdzenia.':suggestions.length+' sugestie do sprawdzenia.',
-   'Przed decyzją porównaj parametry, stan produktu i zawartość zestawu.');
+  return explain(suggestions.length===1?'1 suggestion to review.':suggestions.length+' suggestions to review.',
+   'Check the specifications, product condition and package contents before deciding.');
  }
  switch(context?.empty_reason){
   case 'no_code':
-   return explain('Brak sugestii. W tytule oferty nie rozpoznano kodu modelu.',
-    'Sprawdź model, numer części i opis oferty, a następnie przejrzyj pełny katalog.');
+   return explain('No suggestions. No model code was detected in the offer title.',
+    'Check the model, part number and description, then browse the full catalog.');
   case 'no_title_match':
-   return explain('Brak sugestii. Żaden tytuł w katalogu nie zawiera takiego samego zestawu kodów.',
-    'Sprawdź pełny kod modelu i oznaczenie regionu. Produkt może być w katalogu.');
+   return explain('No suggestions. No catalog title has the same set of model codes.',
+    'Check the full model code and regional suffix. The product may still be in the catalog.');
   case 'identifier_conflict':{
-   const names={manufacturer:'producent',model:'model',part_number:'numer części'};
+   const names={manufacturer:'manufacturer',model:'model',part_number:'part number'};
    const fields=context.conflict_fields.map(field=>names[field]).join(', ');
-   return explain('Brak sugestii. Pominięto '+positions(context.title_match_count)+' z powodu różnic w identyfikatorach ('+fields+').',
-    'Porównaj pisownię, spacje i łączniki w danych źródłowych.');
+   const count=context.title_match_count;
+   return explain('No suggestions. Identifier differences ('+fields+') excluded '+count+(count===1?' reference.':' references.'),
+    'Check spelling, spaces and hyphens in the source fields.');
   }
   case 'overflow':
-   return explain('Brak sugestii. Znaleziono '+positions(context.qualified.length)+', co przekracza limit '+context.limit+'.',
-    'W pełnym katalogu porównaj stan produktu, liczbę sztuk i zawartość zestawu.');
+   return explain('No suggestions. '+context.qualified.length+' references qualify, but the limit is '+context.limit+'.',
+    'Compare product condition, quantity and package contents. You can also browse the full catalog.');
   default:
    panel.textContent=suggestions.length
-   ?'Sprawdź sugerowane referencje. Możesz też wybrać inną z pełnego katalogu.'
-   :'Brak sugestii. Sprawdź pełny katalog lub pozostaw ofertę nierozstrzygniętą.';
+   ?'Review the suggested references or choose another from the full catalog.'
+   :'No suggestions. Browse the full catalog or leave the offer unresolved.';
  }
 }
 function openCase(){
+ variants.open=false;
  ref.replaceChildren();
  const {catalog,suggestions,shortlist_context}=current();
  if(batch)showSuggestions(suggestions,shortlist_context);
  for(const letter of [...suggestions,...Object.keys(catalog).filter(k=>!suggestions.includes(k))]){
-  const group=suggestions.includes(letter)?'sugestia':(batch&&!suggestions.length?'katalog':'pozostały katalog');
+  const group=suggestions.includes(letter)?'Suggestion':(suggestions.length?'Other Reference':'Catalog');
   ref.add(new Option(referenceLabel(letter)+' · '+group,letter));
  }
  let saved;
- try{saved=JSON.parse(localStorage.getItem(key()));byId('status').textContent=saved?'Odczytano zapisaną decyzję.':''}
- catch{byId('status').textContent='Odczyt lokalny niedostępny.'}
+ try{saved=JSON.parse(localStorage.getItem(key()));byId('status').textContent=saved?'Saved decision restored.':''}
+ catch{byId('status').textContent='Could not read saved decisions from this browser.'}
  if(saved)ref.value=saved.inspected;
  drafts=saved?.drafts??{};
  if(saved && !saved.drafts)drafts[saved.inspected]={left:saved.left,right:saved.right,match:saved.action==='match'};
@@ -137,9 +299,15 @@ function openCase(){
  byId('reason').value=saved?.reason??'';
  compare();
 }
+function changeReference(){
+ capture();
+ compare();
+ byId('status').textContent='';
+ if(variants.open)revealVariant(variantTable.querySelector('[aria-current]').parentElement);
+}
 for(const q of data.query_order??Object.keys(data.cases))query.add(new Option(q,q));
 query.onchange=openCase;
-ref.onchange=()=>{capture();compare();byId('status').textContent=''};
+ref.onchange=changeReference;
 byId('pairMatch').onchange=()=>{
  if(byId('pairMatch').checked)byId('unresolved').checked=false;
  capture();summarize();
@@ -151,24 +319,29 @@ byId('unresolved').onchange=()=>{
   summarize();
  }
 };
+byId('reason').oninvalid=e=>{
+ e.preventDefault();
+ byId('status').textContent='Enter a decision rationale.';
+ e.target.focus();
+};
 form.onsubmit=e=>{
  e.preventDefault();capture();
  const references=Object.keys(current().catalog).filter(k=>drafts[k]?.match);
  const unresolved=byId('unresolved').checked;
  const reason=byId('reason').value.trim();
- if(!references.length&&!unresolved){byId('status').textContent='Wskaż pasującą referencję lub wybierz Nierozstrzygnięte.';return}
+ if(!references.length&&!unresolved){byId('status').textContent='Mark a reference as a match or choose Leave Unresolved.';return}
  for(const letter of unresolved?[inspected]:references){
   if(!drafts[letter].left.length||!drafts[letter].right.length||!reason){
-   byId('status').textContent='Zaznacz pola po obu stronach dla referencji '+referenceLabel(letter)+' i wpisz uzasadnienie.';return;
+   byId('status').textContent='Select evidence on both sides for '+referenceLabel(letter)+' and enter a decision rationale.';return;
   }
  }
- try{localStorage.setItem(key(),JSON.stringify({query:query.value,action:unresolved?'unresolved':'match',references,inspected,drafts,reason,comparisons:snapshots([...new Set([...references,inspected])])}));byId('status').textContent='Zapisano decyzję w tej przeglądarce.'}
- catch{byId('status').textContent='Nie udało się zapisać decyzji.'}
+ try{localStorage.setItem(key(),JSON.stringify({query:query.value,action:unresolved?'unresolved':'match',references,inspected,drafts,reason,comparisons:snapshots([...new Set([...references,inspected])])}));byId('status').textContent='Decision saved in this browser.'}
+ catch{byId('status').textContent='Could not save the decision in this browser.'}
 };
 byId('download').onclick=()=>{
  try{
   const saved=JSON.parse(localStorage.getItem(key()));
-  if(!saved){byId('status').textContent='Najpierw zapisz decyzję.';return}
+  if(!saved){byId('status').textContent='Save a decision before downloading it.';return}
   const references=saved.references??(saved.reference?[saved.reference]:[]);
   const result={format:'catalogmatch-decision-v1',packet:data.version,query:query.value,
    action:saved.action,references,inspected:saved.inspected,reason:saved.reason,
@@ -180,7 +353,7 @@ byId('download').onclick=()=>{
   const name=batch?'offer-'+(query.selectedIndex+1):query.value;
   link.download='catalogmatch-'+name+'-decision.json';link.click();
   setTimeout(()=>URL.revokeObjectURL(link.href),1000);
- }catch{byId('status').textContent='Nie udało się pobrać zapisanej decyzji.'}
+ }catch{byId('status').textContent='Could not download the saved decision.'}
 };
 openCase();
 </script></html>

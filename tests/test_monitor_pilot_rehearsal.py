@@ -36,6 +36,19 @@ class RehearsalTests(unittest.TestCase):
         self.assertEqual(supported["alias"], "R3")
         self.assertTrue(supported["match"])
 
+    def test_reference_labels_keep_aliases_and_ids_in_suggestion_and_catalog_order(self):
+        suggested = self.job()["options"]
+        self.assertEqual(suggested, [
+            ["R4", "R4 · 03 · Suggestion"],
+            ["R1", "R1 · 00 · Other Reference"],
+            ["R2", "R2 · 01 · Other Reference"],
+            ["R3", "R3 · 02 · Other Reference"],
+        ])
+        manual = job_for(1, self.offer, self.catalog, self.aliases, [], self.key, self.pairs)
+        self.assertEqual(manual["options"], [
+            [alias, f"{alias} · {cid} · Catalog"] for alias, cid in self.aliases.items()
+        ])
+
     def test_reject_lost_evidence_or_snapshot_even_when_unresolved(self):
         job = self.job()
         entry = {"match": False, "left": ["model name", "response time"],
