@@ -32,8 +32,8 @@ class ExportTests(unittest.TestCase):
         self.form = self.root / "form.html"
         self.form.write_text(render_form(self.packet), encoding="utf-8")
 
-    def submit(self, query, references, reason):
-        decision = {
+    def decision(self, query, references, reason):
+        return {
             "format": "catalogmatch-decision-v1", "packet": self.packet["version"],
             "query": query, "catalog_ids": self.packet["cases"][query]["catalog_ids"],
             "action": "match" if references else "unresolved", "references": references,
@@ -41,6 +41,9 @@ class ExportTests(unittest.TestCase):
             "evidence": {key: {"left": ["model name"], "right": ["model name"]}
                          for key in references or ["R1"]},
         }
+
+    def submit(self, query, references, reason):
+        decision = self.decision(query, references, reason)
         source = self.root / "decision.json"
         source.write_text(json.dumps(decision), encoding="utf-8")
         self.assertEqual(import_decision(source, self.form, self.database), "Imported")
@@ -59,6 +62,50 @@ class ExportTests(unittest.TestCase):
             self.assertNotIn("Traceback", process.stderr)
             self.assertNotIn("private", process.stderr)
         return output
+
+    def test_blank_citations_are_rejected_on_either_side_before_import(self):
+        self.catalog.write_bytes(self.catalog.read_bytes().replace(b"LX24,,New", b"LX24, \t ,New"))
+        self.packet = build_packet(self.offers, self.catalog)
+        self.form.write_text(render_form(self.packet), encoding="utf-8")
+        source = self.root / "decision.json"
+        blank = "manufacturer part number"
+        citations = [([blank], [blank]), ([blank], ["model name"]),
+                     (["model name"], ["model name", blank])]
+        for references in (["R1"], []):
+            for index, (left, right) in enumerate(citations):
+                with self.subTest(references=references, left=left, right=right):
+                    database = self.root / f"decision-{len(references)}-{index}.sqlite"
+                    decision = self.decision("0001", references, "Compare model and part number")
+                    decision["evidence"]["R1"] = {"left": left, "right": right}
+                    source.write_text(json.dumps(decision), encoding="utf-8")
+                    with self.assertRaisesRegex(ValueError, "evidence"):
+                        import_decision(source, self.form, database)
+                    self.assertFalse(database.exists())
+
+    def test_empty_draft_for_an_unselected_reference_survives_import_and_export(self):
+        decision = self.decision("0001", ["R1"], "Same model")
+        decision["evidence"]["R2"] = {"left": [], "right": [], "match": False}
+        source = self.root / "decision.json"
+        source.write_text(json.dumps(decision), encoding="utf-8")
+        self.assertEqual(import_decision(source, self.form, self.database), "Imported")
+        self.assertEqual(build_results(self.packet, self.database)["results"][0]["catalog_ids"],
+                         ["screen-21"])
+
+    def test_ambiguous_or_nonfinite_json_cannot_block_a_later_valid_decision(self):
+        self.submit("0001", ["R1"], "Same model")
+        original = self.database.read_bytes()
+        source = self.root / "decision.json"
+        decision = json.dumps(self.decision("0002", [], "Condition conflict"))
+        for extra in ('"extra":NaN', '"reason":"duplicate"', '"extra":{"a":1,"a":2}',
+                      '"extra":Infinity', '"extra":-Infinity', '"extra":1e999'):
+            with self.subTest(extra=extra):
+                source.write_text("{" + extra + "," + decision[1:], encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "JSON"):
+                    import_decision(source, self.form, self.database)
+                self.assertEqual(self.database.read_bytes(), original)
+        self.submit("0002", [], "Condition conflict")
+        self.assertEqual(build_results(self.packet, self.database)["results"][1]["status"],
+                         "unresolved")
 
     def test_partial_review_restart_and_completion(self):
         self.submit("0002", [], "Różny stan produktu")
@@ -115,19 +162,24 @@ class ExportTests(unittest.TestCase):
         self.submit("0001", ["R1"], "Same model")
         decision = self.submit("0002", [], "private reason")
         original = json.dumps(decision)
-        for key, payload in [
+        for index, (key, payload) in enumerate([
             ("unknown", original),
             ("0002", "private malformed JSON"),
             ("0002", '{"reason":"duplicate",' + original[1:]),
+            ("0002", '{"extra":NaN,' + original[1:]),
+            ("0002", '{"extra":1e999,' + original[1:]),
+            ("0002", json.dumps(dict(decision, evidence={
+                "R1": {"left": ["manufacturer part number"], "right": ["model name"]},
+            }))),
             ("0002", json.dumps(dict(decision, query="0001"))),
             ("0002", json.dumps(dict(decision, packet="other"))),
             ("0002", json.dumps(dict(decision, catalog_ids={"R1": "private"}))),
             ("0002", json.dumps(dict(decision, comparisons={}))),
             ("0002", json.dumps(dict(decision, evidence={}))),
             ("0002", json.dumps(dict(decision, action="match"))),
-        ]:
+        ]):
             with self.subTest(key=key, payload=payload):
                 with closing(sqlite3.connect(self.database)) as db, db:
                     db.execute("UPDATE operator_decisions SET query_id=?, payload=? WHERE query_id != ?",
                                (key, payload, "0001"))
-                self.assertFalse(self.export(error="Export failed").exists())
+                self.assertFalse(self.export(f"invalid-{index}.json", error="Export failed").exists())

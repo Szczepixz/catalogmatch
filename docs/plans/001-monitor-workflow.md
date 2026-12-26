@@ -1,7 +1,7 @@
 # Stage 001: evaluated monitor review workflow
 
-- Revision: 21, 2026-12-25
-- Status: M1, M1.1, M2, M2.1A–D and M2.2A complete. M2.2B ready. M3 blocked for release.
+- Revision: 22, 2026-12-26
+- Status: M1, M1.1, M2, M2.1A–D, M2.2A and the decision validation fixes complete. M2.2B ready. M3 blocked for release.
 - Goal: process a batch against a supplied catalog, explain which offers require review and measure what would happen if suggestions were accepted.
 
 ## Direction
@@ -376,6 +376,16 @@ Pass only the needed display data from [batch preparation](../../monitor_batch.p
 **Browser check.** In offline Chromium 153.0.8010.12 with Playwright 1.62.1, captured visible messages and suggestion aliases for all 100 offers before comparing them by original ID with the audit. All counts and guidance agreed with the table above. Each selector retained 200 references. The eight identifier conflicts concerned part numbers. Four excluded one row and four excluded four rows. Verified all qualifying aliases in order, including 136 across the 34 overflows. Six conflicting singletons retained the normal reminder to check specifications.
 
 **Controls and limits.** Added [offline fixtures](../../tests/test_monitor_batch.py) for title sets, suffixes, comparable and ambiguous identifiers, partial vetoes, ordering and the cap. A browser check covered 16 additional cases, including larger counts, multi-field conflicts and both fallback messages. Checked all three legacy demo offers, the message at 390 px, switching offers and restoring a saved draft. A downloaded unresolved decision contained the original snapshots and no display context. The normal importer accepted it. All 141 offline tests passed. Checked local links and the diff. The comparison view and full post-change restart rehearsal remain pending. No new quality or usability claim follows from these checks.
+
+### Decision validation and offline CI (revision 22)
+
+**Scope and fixes.** The owner requested two validation fixes, regression tests, GitHub Actions and a clearer [README](../../README.md). Reproduced both failures at `2ff92a8`. The [importer](../../operator_decision_import.py) checked field names but accepted blank values. It also accepted a JSON `NaN` that blocked [export](../../monitor_batch.py). Both paths now check each cited value and reject duplicate keys, non-finite constants and float overflow. Empty drafts for unselected references remain valid. No migration of existing registers or change to packet identity, matching or decision formats.
+
+**Checks.** The [regression tests](../../tests/test_monitor_export.py) reproduced both failures before the fixes. All 144 Python tests passed on Windows with CPython 3.12.4, including a clean copy with LF line endings and no private files. Verified the demo, simulator, CSV walkthrough, invalid imports, retries and both exports. The [README](../../README.md#try-the-offline-demo) now uses separate demo and batch paths. Checked Markdown rendering, relative links and the diff.
+
+**Browser replay.** Reproduced the [synthetic shortlist](../m21-synthetic-pilot.md#reproduction-and-integrity) and the [published export digests](../m21-synthetic-pilot.md#rehearsal-artifacts) with Playwright 1.62.1 and Chrome 159.0.8154.113. The script imported 100 decisions, restarted with 50 pending and produced identical final exports. All four shortlist report digests matched. The result remains 22/60 supported targets. No new model run or quality estimate.
+
+**CI.** On pushes and pull requests, the [workflow](../../.github/workflows/ci.yml) runs offline tests and [Ruff](../../ruff.toml) on Linux with Python 3.12. Pinned [checkout](https://github.com/actions/checkout/commit/3d3c42e5aac5ba805825da76410c181273ba90b1) and [setup-python](https://github.com/actions/setup-python/commit/6d4fd22b20465ccc0f7354476588e8df7c9ca0e0). Ruff 0.17.0 reported 87 diagnostics with its defaults, including 36 import-order findings. The initial CI scope covers E4, E7, E9 and F across all Python files. Those checks and actionlint 1.7.12 passed locally. The first hosted run is pending publication. M2.2B remains a separate task.
 
 ### M2.2B compare variants without making a decision
 

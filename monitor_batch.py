@@ -10,9 +10,8 @@ from pathlib import Path
 import re
 import sqlite3
 
-from alaska_monitor import invalid_constant, unique_keys
 from deterministic_baseline import project
-from operator_decision_import import validate
+from operator_decision_import import parse_json, validate
 from operator_review import render_form
 from title_review_shortlist import review_shortlist
 
@@ -119,8 +118,7 @@ def _read_decisions(packet, database):
             if query not in packet["cases"] or query in decisions:
                 raise ValueError("Unknown or duplicate offer in the register")
             try:
-                decision = json.loads(payload, object_pairs_hook=unique_keys,
-                                      parse_constant=invalid_constant)
+                decision = parse_json(payload)
                 if decision["query"] != query:
                     raise ValueError("Decision key mismatch")
                 validate(decision, packet)

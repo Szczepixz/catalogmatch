@@ -1,43 +1,131 @@
 # CatalogMatch
 
-CatalogMatch helps a catalog operator decide whether a supplier is offering the exact monitor variant in the catalog. A model code can retrieve a promising candidate even when its condition differs. The operator can inspect the original fields, record decisions in SQLite and export the entire batch as JSON.
+[![CI](https://github.com/Szczepixz/catalogmatch/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Szczepixz/catalogmatch/actions/workflows/ci.yml)
+
+CatalogMatch helps a catalog operator match supplier offers to exact monitor variants. An **open-box LX24** and a **new LX24** share a model code. The app shows both records side by side so the operator can spot the difference and leave the case unresolved.
+
+- **Offline workflow.** Python 3.12 validates CSVs and suggests candidates. An operator reviews each offer in a self-contained HTML/JavaScript form. SQLite stores decisions so the operator can resume a batch and export the results as JSON.
+- **Model evaluation.** A separate [experiment with 136 requests](docs/m11-model-comparison.md) compared local Qwen3.5 models using llama.cpp. When the target was removed, the original prompt led 4B to pick a wrong alternative in **14/17** development cases and 27B in **1/17**.
+
+[Try the demo](#try-the-offline-demo) · [Compare models](#what-happened-when-the-correct-product-was-missing) · [Explore the code](#how-the-prototype-works) · [Run tests](#run-locally) · [Review a CSV batch](#review-a-csv-batch-offline)
 
 ## Try the offline demo
 
-From the repository root, run these commands in PowerShell with Python 3.12. The first builds a self-contained HTML file using the Python standard library. The demo uses three fictional offers, the project's deterministic shortlist and the same review form used in development. It runs without a model download, API key or supplier data.
+From the repository root, create a review form for three fictional offers. The demo needs only Python 3.12 and a browser. It runs offline without a GPU, API key or package installation.
+
+| Platform | Command |
+| --- | --- |
+| Windows | `py -3.12 -m operator_demo catalogmatch-demo.html` |
+| Linux or macOS | `python3.12 -m operator_demo catalogmatch-demo.html` |
+
+Open `catalogmatch-demo.html` in your browser and choose **open-box**. Compare the condition fields. The other offers show a supported match and a missing model code. To rerun the demo, reopen the file or choose a new output path.
+
+<img src="docs/operator-review.png" width="540" alt="The Polish review form shows an open-box offer beside a new LX24 and records the condition mismatch as unresolved.">
+
+<details>
+<summary>Save a decision and check that importing it twice leaves one SQLite record</summary>
+
+1. Check **condition** on both sides. Choose **Nierozstrzygnięte** (unresolved), enter a reason and click **Zapisz decyzję** (save).
+2. Click **Pobierz zapisaną decyzję (JSON)** to download the draft. The browser save is local to the form. Importing the download records the decision in SQLite.
+3. Run this command twice, substituting the download path as needed. On Linux and macOS, use `python3.12` in place of `py -3.12`.
 
 ```powershell
-py -3.12 -m operator_demo review.html
-Start-Process ./review.html
+py -3.12 -m operator_decision_import catalogmatch-open-box-decision.json catalogmatch-demo.html decisions.sqlite
 ```
 
-Start with **open-box**. The rule suggests reference A because both titles name the LX24. The supplier describes an open-box monitor and the catalog lists a new one. Select the condition field on both sides, choose **Nierozstrzygnięte** (unresolved), enter a reason and click **Zapisz decyzję** (save). The other two offers demonstrate a supported match and a missing model code.
+The first import prints `Imported`. A repeat prints `Already imported`. The register rejects a different decision for the same offer and packet.
 
-![The review form compares the open-box offer with a new catalog monitor. Both condition fields support the operator's unresolved decision.](docs/operator-review.png)
+</details>
 
-Use **Pobierz zapisaną decyzję (JSON)** to download the saved decision. With the JSON in the repository root, run the command below. Substitute the download path if you saved it elsewhere. The first import prints `Imported`. Repeating it prints `Already imported` and leaves one row in the register.
+## What happened when the correct product was missing?
+
+Both models ranked the correct product first on all 17 [ALASKA Monitor](docs/data-audit.md) development offers with the original prompt. Each offer appeared twice per prompt, once with all 15 references and once with the target removed. In the second case the desired response was an empty list.
+
+| Method | Target first when present | Empty list when absent |
+| --- | ---: | ---: |
+| Title-token similarity (Jaccard) | 9/17 | Ranking only |
+| Deterministic title-identifier rule | 15/17 | 17/17 |
+| Qwen3.5-4B, original prompt | 17/17 | 3/17 |
+| Qwen3.5-27B, original prompt | 17/17 | 16/17 |
+| Qwen3.5-4B, strict prompt | 10/17 | 17/17 |
+| Qwen3.5-27B, strict prompt | 14/17 | 17/17 |
+
+**The trade-off.** With the strict prompt, both models avoided wrong suggestions after removal on this sample. They also missed more present targets than the rule. On an [RTX 3090](docs/m11-model-comparison.md#matched-performance), the 68 requests per model took 78.75 seconds for 27B and 19.97 seconds for 4B. The app keeps the deterministic shortlist and lets an operator inspect the full catalog.
+
+**Limits.** The rule was developed on these cases and missed both confirmed matches in a [later four-offer challenge](docs/plans/000-feasibility.md#fresh-challenge-review-reconciliation-revision-55). The strict 4B result changed from 9/17 in the [original run](docs/m1-decision-simulation.md) to 10/17 on replay. The development labels include AI-assisted judgments. These small, exposed samples cannot establish supplier accuracy or a safe threshold for automatic acceptance.
+
+[Ranking diagnostic](docs/plans/000-feasibility.md#f2-d1-development-ranking-results-revision-23-2026-11-18) · [Title rule](docs/plans/000-feasibility.md#deterministic-title-identifier-baseline-revision-53) · [Model comparison and latency](docs/m11-model-comparison.md) · [Evaluation contract](docs/EVALUATION.md)
+
+### How did the offline workflow perform?
+
+The [synthetic pilot](docs/m21-synthetic-pilot.md) used 100 offers from three fictional suppliers and 200 catalog variants. It tested two separate questions.
+
+| Question | Observed result |
+| --- | --- |
+| Did the shortlist include the supported variant? | **22/60 (36.7%)**. All 38 misses had empty lists. Six other offers received a single suggestion despite conflicting refresh rates. |
+| Did the app preserve the supplied decisions? | A [Playwright rehearsal](docs/m21-synthetic-pilot.md#operator-rehearsal) imported **100/100 scripted decisions**, resumed after 50 imports and produced identical final exports in two runs. |
+
+The browser script used an AI-assisted reference key. The rehearsal measures data handling. Human review time and accuracy remain unknown.
+
+## How the prototype works
+
+```text
+Offers + catalog (CSV) → Validate → Suggest candidates → Operator review (HTML)
+                                                              ↓
+   Batch results (JSON) ← Revalidate ← SQLite register ← Decision (JSON)
+```
+
+| Stage | Implementation |
+| --- | --- |
+| [Read the batch](monitor_batch.py) | Validate CSV rows, preserve text IDs and bind each batch to the exact input bytes. |
+| [Find candidates](title_review_shortlist.py) | Compare complete model codes, preserve suffixes and exclude conflicting identifiers. Explain why a shortlist is empty. |
+| [Review the evidence](operator-review.template.html) | Compare raw fields, cite evidence from both sides and record a match or an unresolved case. |
+| [Register decisions](operator_decision_import.py) | Check the JSON against the review packet, reject blank citations and prevent conflicting replacements. |
+| [Evaluate models](model_comparison_report.py) | In a separate [simulation](decision_simulation.py), accept the first choice from each valid nonempty list and count errors, abstentions and review volume. |
+
+## Run locally
+
+Run commands from the repository root with Python 3.12. The examples below use the Windows launcher. On Linux or macOS replace `py -3.12` with `python3.12` and open generated HTML files in your browser.
 
 ```powershell
-py -3.12 -m operator_decision_import catalogmatch-open-box-decision.json review.html decisions.sqlite
+py -3.12 -m unittest discover -s tests -v
 ```
+
+The [GitHub Actions workflow](.github/workflows/ci.yml) runs the offline Python tests and [Ruff checks](ruff.toml) on Linux for pushes and pull requests. The tests use synthetic inputs and the standard library. To run the optional lint step in a development environment, install `ruff==0.17.0` and run `ruff check .`.
+
+### Try the decision simulator
+
+```powershell
+py -3.12 -m decision_simulation --synthetic
+```
+
+The [simulator](decision_simulation.py) uses invented responses for three fictional offers, with and without their targets. Empty lists, invalid outputs and failures go to review. The `review_all` control sends every case to review.
+
+In `present.original` the simulator accepts two first choices and sends one case to review. One acceptance is wrong even though the correct product appears second. Coverage is 2/3 and error among accepted is 1/2. A JSON `null` marks an undefined or inapplicable metric. The command runs no model and saves no decisions.
 
 ## Review a CSV batch offline
 
-From the repository root, use Python 3.12 and the [synthetic offers](examples/synthetic-monitors/offers.csv) and [catalog](examples/synthetic-monitors/catalog.csv). Use a new HTML path throughout if the demo already created `review.html`.
+Use the [sample offers](examples/synthetic-monitors/offers.csv) and [catalog](examples/synthetic-monitors/catalog.csv) to create a review form for three offers. Choose a new output path if the file already exists.
 
 ```powershell
 py -3.12 -m monitor_batch prepare examples/synthetic-monitors/offers.csv examples/synthetic-monitors/catalog.csv review.html
-Start-Process ./review.html
 ```
 
-Choose offer **0002**. The form shows one suggestion, **R1 · screen-21**, and reminds you to check the specifications, condition and contents. Compare the condition fields, select both, choose **Nierozstrzygnięte** and save a reason. Download the saved JSON. For **0001**, inspect the same reference, select the matching model and condition fields on both sides, choose **Ta referencja pasuje**, enter a reason, save and download. The filename uses the offer's position in the file. The decision retains the original ID. Import each file with the matching HTML, substituting the actual download paths.
+Open `review.html` in your browser. The form embeds the full catalog for every offer, so use small batches and keep generated files private.
+
+<details>
+<summary>Review two offers, export a partial result and resume the batch</summary>
+
+1. Choose **0002** and inspect the suggested **R1 · screen-21**. Select the condition on both sides, choose **Nierozstrzygnięte** (unresolved), enter a reason, save and download the decision.
+2. Choose **0001** and the same reference. Select the matching model and condition fields on both sides, choose **Ta referencja pasuje** (this reference matches), enter a reason, save and download.
+3. Check both drafts before importing. Substitute the download paths if needed. The filename uses the offer's position in the file. The decision retains the original ID.
 
 ```powershell
 py -3.12 -m operator_decision_import catalogmatch-offer-2-decision.json review.html decisions.sqlite
 py -3.12 -m operator_decision_import catalogmatch-offer-1-decision.json review.html decisions.sqlite
 ```
 
-Browser saves are drafts until imported. Check each selection before importing because the register rejects replacements. For a match you can select several references and cite fields on both sides for each.
+For each match, cite at least one populated field on each side. For an unresolved offer, cite both sides of the inspected pair. The importer rejects blank citations, duplicate JSON keys and non-finite numbers before opening SQLite.
 
 ### Understand an empty shortlist
 
@@ -50,7 +138,7 @@ The batch form explains the result below the selectors. An empty list leaves the
 | Identifier differences excluded every title match | The message gives the number of excluded rows and names the conflicting fields. Compare the original spellings, spaces and hyphens. |
 | More than three rows qualified | The message gives the count after identifier checks and the limit. Compare condition, quantity and package contents in the full catalog. |
 
-Regenerate older forms with the same input bytes and a new HTML path to see the [explanations](docs/plans/001-monitor-workflow.md#m22a-explanation-results-revision-21). The batch identity and existing imported decisions remain valid. Browser drafts may stay with the original file. Keep that file until you have reviewed and downloaded any drafts you need.
+Regenerate older forms with the same input bytes and a new HTML path to see the [explanations](docs/plans/001-monitor-workflow.md#m22a-explanation-results-revision-21). The batch identity stays the same. Browser drafts may stay with the original file. Keep that file until you have reviewed and downloaded any drafts you need.
 
 ### Export and resume
 
@@ -77,38 +165,14 @@ py -3.12 -m monitor_batch export examples/synthetic-monitors/offers.csv examples
 
 The final snapshot contains all three offers and no pending rows. Multiple selected IDs follow catalog order. Use a new output path each time. Export fails if the register has no decisions for this batch or a stored decision fails validation.
 
-For your own small batches, follow the [CSV headers and validation rules](docs/plans/001-monitor-workflow.md#m2-batch-contracts-revision-11). Any byte change in either CSV starts a separate batch, including a change in line endings. Keep inputs, forms, decisions, databases and results private. The form embeds the full catalog for every offer.
+For your own small batches, follow the [CSV headers and validation rules](docs/plans/001-monitor-workflow.md#m2-batch-contracts-revision-11). Any byte change in either CSV starts a separate batch, including a change in line endings. Keep the original inputs, forms, decisions, databases and results private.
 
-## What happened when the correct product was missing?
+</details>
 
-We compared title-based matching with local Qwen3.5-4B and Qwen3.5-27B models on 17 ALASKA Monitor development offers against a catalog of 15 references. Each offer was also evaluated with its target removed, leaving 14 references. An empty list was the correct response in that controlled-absence condition.
+## Reproduce the experiments
 
-| Method | Target ranked first when present | Correct empty list when absent |
-| --- | ---: | ---: |
-| Title-token similarity (Jaccard) | 9/17 | Ranking only |
-| Qwen3.5-4B, original instruction | 17/17 | 3/17 |
-| Qwen3.5-27B, original instruction | 17/17 | 16/17 |
-| Qwen3.5-4B, strict instruction | 10/17 | 17/17 |
-| Qwen3.5-27B, strict instruction | 14/17 | 17/17 |
-| Deterministic title-identifier rule | 15/17 | 17/17 |
-
-With the original instruction, 4B suggested a wrong product in **14 of 17** absence cases and 27B in **one**. In the [matched RTX 3090 runs](docs/m11-model-comparison.md), the 27B batch took 3.94 times as long. The strict 4B result changed from 9/17 present hits in the [historical run](docs/m1-decision-simulation.md) to 10/17 in this replay.
-
-The title rule was designed after inspecting these development cases. On a subsequent four-query challenge it missed both confirmed present cases. The development labels include AI-assisted judgments. Automatic acceptance on supplier traffic remains unevaluated. [Ranking diagnostic](docs/plans/000-feasibility.md#f2-d1-development-ranking-results-revision-23-2026-11-18) · [Title rule](docs/plans/000-feasibility.md#deterministic-title-identifier-baseline-revision-53) · [Fresh challenge](docs/plans/000-feasibility.md#fresh-challenge-review-reconciliation-revision-55)
-
-In the separate [synthetic monitor pilot](docs/m21-synthetic-pilot.md), the review shortlist included **22 of 60 supported variants**. All 38 misses had empty lists. Six of 28 suggestions had conflicting refresh rates. The scripted [browser rehearsal](docs/m21-synthetic-pilot.md#operator-rehearsal) preserved all 100 supplied decisions across a restart and two identical exports. This checks data handling. Supplier accuracy and human review effort remain unknown.
-
-## How the prototype works
-
-- **Prepare the data.** The offline ALASKA loader preserves the original fields and flags conflicting source assignments. The annotation ledger records who judged each pair and keeps unresolved cases visible. [Data audit](docs/data-audit.md)
-- **Suggest candidates.** The manual shortlist compares complete model-like tokens in titles, preserves suffixes, and rejects conflicting structured identifiers. The operator can inspect the full catalog even when the shortlist is empty. [Shortlist implementation](title_review_shortlist.py)
-- **Record the decision.** The form saves selected references, source fields and rationale. The importer validates the export against the original review packet and rejects a conflicting replacement for an existing decision. [Decision importer](operator_decision_import.py)
-
-With the strict instruction, 27B recovered one correct match missed by the rule but lost two of its hits. The [batch workflow](docs/plans/001-monitor-workflow.md#m2--complete-the-local-batch-workflow) keeps the deterministic shortlist and operator approval for every offer. The demo and offline tests require no GPU.
-
-The [Acer audit](docs/plans/000-feasibility.md#acer-part-audit-and-f4-decision-revision-132) supports using manufacturer pages as supplementary evidence. A supplier pilot still needs an offer batch and its corresponding catalog. Final quality validation needs independently reviewed matches, absences and ambiguous cases. An interruption left focused operator time unmeasured. [Current state](docs/STATE.md) · [Evaluation contract](docs/EVALUATION.md)
-
-## Run locally
+<details>
+<summary>Generate the synthetic pilot, verify the reference key and measure the shortlist</summary>
 
 ### Generate the synthetic monitor pilot
 
@@ -157,23 +221,7 @@ py -3.12 -m unittest discover -s tests -p test_monitor_pilot_rehearsal.py -v
 
 The command rechecks the shortlist, prepares the full HTML, saves and downloads decisions through Chromium, and calls the normal importer. It starts another browser after the 50th import and resumes from `partial.json`. Check for `complete 100` and compare the two final JSON files with the [recorded outputs](docs/m21-synthetic-pilot.md#rehearsal-artifacts). Keep the entire directory private. On failure retain the error, `events.jsonl` if present and any partial files. Use a fresh path for a new attempt. The focused tests use only Python.
 
-### Try the decision simulator
-
-To try the decision simulator, run the synthetic example with Python 3.12 from the repository root.
-
-```powershell
-py -3.12 -m decision_simulation --synthetic
-```
-
-The [simulator](decision_simulation.py) prints JSON for three fictional offers, each with its target present and removed. All suggestions are invented. The command runs no model and saves no decisions. It simulates accepting the first choice of a valid list. Empty lists, invalid outputs and failed attempts go to review. The `review_all` control sends every offer to review.
-
-For example, the synthetic `present.original` results include two acceptances and one review. One acceptance is wrong even though the correct product appears second. Coverage is 2/3 and error among accepted is 1/2. For absent products, the false acceptance rate uses all absence cases. A JSON `null` marks an undefined or inapplicable metric, including error when nothing was accepted.
-
-Run the offline software tests from the repository root with Python 3.12. They use synthetic inputs. The research replay commands below require separate data files.
-
-```powershell
-py -3.12 -m unittest discover -s tests -v
-```
+</details>
 
 <details>
 <summary>Research replay commands and input requirements</summary>
@@ -242,7 +290,7 @@ Exit 0 writes a deterministic UTF-8 JSON report with both rankings, target outco
 
 ## Project documentation
 
-The [project brief](docs/PROJECT_BRIEF.md) defines the product scope. The [decision register](docs/DECISIONS.md) and [feasibility plan](docs/plans/000-feasibility.md) record the choice of methods, experiments and failures. A separate [TV listing experiment](docs/plans/000-feasibility.md#fresh-trailing-inclusion-listing-comparison-revision-82) shows how a compatibility mention can admit an accessory when searching for a television.
+[Project brief](docs/PROJECT_BRIEF.md) · [Current state](docs/STATE.md) · [Decision register](docs/DECISIONS.md) · [Data audit](docs/data-audit.md) · [Feasibility experiments](docs/plans/000-feasibility.md) · [Monitor workflow](docs/plans/001-monitor-workflow.md)
 
-AI assistance contributed to implementation, synthetic tests, documentation and development annotations. The evaluation records distinguish AI judgments, human review and unresolved cases. Research replay requires the original private inputs. The demo and offline software tests can be run from the repository alone.
+AI assistance contributed to implementation, synthetic tests, documentation and development annotations. The [evaluation policy](docs/EVALUATION.md#review-by-evaluation-purpose) distinguishes AI-assisted judgments, independent human review and unresolved cases. A supplier pilot still needs a permitted offer batch and its corresponding catalog. Final quality validation requires independent human review.
 
