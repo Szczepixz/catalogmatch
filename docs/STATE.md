@@ -2,8 +2,8 @@
 
 Updated: 2026-12-26
 
-**Current state.** [M2.2C](plans/001-monitor-workflow.md#m22c-execution-revision-25) is complete. The [English form verification](m22-form-verification.md) passed on the frozen synthetic pilot. The shortlist still included 22/60 supported variants.
+**Current state.** [M2.3A architecture review](plans/002-application-architecture.md) is complete. The [offline regression](plans/002-application-architecture.md#execution-record) reproduced the frozen pilot and exports. Implementation awaits approval.
 
-**Next action.** Scope architecture and dependency management separately before FastAPI integration. Preserve the offline regression checks and account for the measured cost of importing decisions.
+**Next action.** After approval, start [M2.3B compatibility tests](plans/002-application-architecture.md#m23b--pin-the-application-boundary). Keep the existing application and configuration unchanged in that step.
 
 **Limits.** Keep operator approval for every offer and F1-S sealed. [M3 remains blocked](plans/001-monitor-workflow.md#m3--decide-whether-to-enable-automatic-matching-blocked-for-release) pending permitted paired supplier data, agreed costs and quality criteria, and independent human reference review.
