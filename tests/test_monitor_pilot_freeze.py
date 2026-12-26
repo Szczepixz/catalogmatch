@@ -62,6 +62,14 @@ class PilotFreezeTests(unittest.TestCase):
                 expected = ("absent", "unresolved", "")
             self.assertEqual((outcome["group"], outcome["action"], outcome["catalog_id"]), expected)
 
+    def test_refresh_conflict_breakdown_by_original_ids(self):
+        offers = {r["offer_id"]: r["refresh"] for r in rows(self.output / "pairs.csv")}
+        catalog = {r["catalog_id"]: r["description"].splitlines()[0].split(", ")[1]
+                   for r in rows(self.inputs / "catalog.csv")}
+        rates = Counter((offers[r["offer_id"]], catalog[r["catalog_id"]])
+                        for r in rows(self.output / "judgments.csv") if r["reason"] == "refresh_conflict")
+        self.assertEqual(rates, {("120 Hz", "75 Hz"): 4, ("144 Hz", "165 Hz"): 1, ("75 Hz", "120 Hz"): 1})
+
     def test_repeat_and_refuse_overwrite(self):
         repeat = self.output.with_name("repeat")
         self.assertEqual(freeze(self.inputs, repeat), self.digest)

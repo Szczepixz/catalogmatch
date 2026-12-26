@@ -59,7 +59,9 @@ The [title rule](../title_review_shortlist.py) requires equal sets of model-like
 
 ### Misleading suggestions
 
-All six insufficient suggestions shared the full model code with the offer. Three offers stated 120 Hz against 75 Hz, two stated 144 Hz against 165 Hz and one stated 75 Hz against 120 Hz. The rule does not compare refresh rates. These pairs retain `insufficient_evidence` under [D17 v1.1](EVALUATION.md#monitor-identity-policy-v1). Treating every singleton as correct would hide all six contradictions.
+All six insufficient suggestions shared the full model code with the offer. Four offers stated 120 Hz against 75 Hz, one stated 144 Hz against 165 Hz and one stated 75 Hz against 120 Hz. The rule does not compare refresh rates. These pairs retain `insufficient_evidence` under [D17 v1.1](EVALUATION.md#monitor-identity-policy-v1). Treating every singleton as correct would hide all six contradictions.
+
+**Correction, 2026-12-26.** The original text at `2ff92a8` counted these pairs as 3, 2 and 1. [M2.2C](plans/001-monitor-workflow.md#m22c-execution-revision-25) traced all six by original ID to the frozen judgments, both CSVs and the displayed values. The corrected breakdown is 4, 1 and 1. The files, labels, total and hit rate are unchanged.
 
 ### Reproduction and integrity
 

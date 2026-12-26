@@ -58,14 +58,15 @@ Both models ranked the correct product first on all 17 [ALASKA Monitor](docs/dat
 
 ### How did the offline workflow perform?
 
-The [synthetic pilot](docs/m21-synthetic-pilot.md) used 100 offers from three fictional suppliers and 200 catalog variants. It tested two separate questions.
+The [synthetic pilot](docs/m21-synthetic-pilot.md) used 100 offers from three fictional suppliers and 200 catalog variants. We replayed the same inputs to [verify the English review form](docs/m22-form-verification.md).
 
 | Question | Observed result |
 | --- | --- |
 | Did the shortlist include the supported variant? | **22/60 (36.7%)**. All 38 misses had empty lists. Six other offers received a single suggestion despite conflicting refresh rates. |
-| Did the app preserve the supplied decisions? | A [Playwright rehearsal](docs/m21-synthetic-pilot.md#operator-rehearsal) imported **100/100 scripted decisions**, resumed after 50 imports and produced identical final exports in two runs. |
+| Did the form explain the results and show the right variants? | **100/100** explanations matched the frozen audit. For 34 offers above the limit, the comparison showed all **136/136** qualifying references in order. These rows earned no shortlist credit. |
+| Did the app preserve the supplied decisions? | Two separate Playwright rehearsals each imported **100/100 scripted decisions**, resumed after 50 imports and reproduced the [original exports](docs/m21-synthetic-pilot.md#rehearsal-artifacts) byte for byte. |
 
-The browser script used an AI-assisted reference key. The rehearsal measures data handling. Human review time and accuracy remain unknown.
+The read-only browser check captured the display before comparison with the audit. The separate decision rehearsal used an AI-assisted reference key to test data handling. Human review time and accuracy remain unknown.
 
 ## How the prototype works
 
@@ -182,7 +183,7 @@ For your own small batches, follow the [CSV headers and validation rules](docs/p
 ## Reproduce the experiments
 
 <details>
-<summary>Generate the synthetic pilot, verify the reference key and measure the shortlist</summary>
+<summary>Reproduce the synthetic pilot, check the review form and rehearse a restart</summary>
 
 ### Generate the synthetic monitor pilot
 
@@ -220,9 +221,20 @@ py -3.12 -m unittest discover -s tests -p test_monitor_pilot_shortlist.py -v
 
 Compare both printed SHA-256 digests with the [published run](docs/m21-synthetic-pilot.md#reproduction-and-integrity). For a repeat, use a different output directory. Stop on failure or drift and preserve the files. Inspect `metrics.json` for counts and rates by supplier and scenario, and `audit.json` for individual cases. A null rate indicates a zero denominator.
 
+### Verify the English form in Chromium
+
+Use the [local Chromium setup](#rehearse-the-synthetic-batch-in-chromium) and the three directories above. Give the read-only check its own **new** private directory. Keep it separate from the rehearsal below.
+
+```powershell
+py -3.12 -m monitor_pilot_form "path/to/new-pilot" "path/to/new-evidence" "path/to/new-run" "path/to/new-observation"
+py -3.12 -m unittest discover -s tests -p test_monitor_pilot_form.py -v
+```
+
+The [browser script](monitor-pilot-form.cjs) reads the selectors and rendered comparison cells without saving decisions. Once the browser exits, the [verifier](monitor_pilot_form.py) checks the observations against the sealed audit and CSVs. Expect 100 offers and no failures in `report.json`. Compare the [recorded results](docs/m22-form-verification.md) before continuing. On failure, retain the directory including any browser log and partial observations. Always retry in a fresh directory.
+
 ### Rehearse the synthetic batch in Chromium
 
-This optional [rehearsal](monitor_pilot_rehearsal.py) uses the three private directories above, in order, and a fourth **new** directory. It only accepts the frozen synthetic pilot. The [browser driver](monitor-pilot-browser.cjs) requires Node.js and the `playwright` package with Chromium available locally. The recorded run used Node.js 24.19.0 and Playwright 1.62.1. For a separate tools installation, point `NODE_PATH` at its `node_modules` directory. Set `CHROMIUM_EXECUTABLE` to an existing Chromium executable to override Playwright's default browser.
+This optional [rehearsal](monitor_pilot_rehearsal.py) takes the pilot, evidence and shortlist directories plus a **new** output directory. It only accepts the frozen synthetic pilot. Both browser checks require Node.js and the `playwright` package with Chromium available locally. The recorded run used Node.js 24.19.0 and Playwright 1.62.1. For a separate tools installation, point `NODE_PATH` at its `node_modules` directory. Set `CHROMIUM_EXECUTABLE` to an existing Chromium executable to override Playwright's default browser.
 
 ```powershell
 py -3.12 -m monitor_pilot_rehearsal "path/to/new-pilot" "path/to/new-evidence" "path/to/new-run" "path/to/new-rehearsal"

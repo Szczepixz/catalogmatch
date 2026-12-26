@@ -1,7 +1,7 @@
 # Stage 001: evaluated monitor review workflow
 
-- Revision: 24, 2026-12-26
-- Status: M1, M1.1, M2, M2.1A–D, M2.2A–B, the decision validation fixes and M2.2B.1 complete. M2.2C ready. M3 blocked for release.
+- Revision: 25, 2026-12-26
+- Status: M1, M1.1, M2, M2.1A–D, M2.2A–C, the decision validation fixes and M2.2B.1 complete. M3 blocked for release.
 - Goal: process a batch against a supplied catalog, explain which offers require review and measure what would happen if suggestions were accepted.
 
 ## Direction
@@ -416,7 +416,7 @@ Pass only the needed display data from [batch preparation](../../monitor_batch.p
 
 ### M2.2C verify the form and decide what to keep
 
-**Ready after M2.2B.1.** Use [D18 development diagnostics](../EVALUATION.md#review-by-evaluation-purpose). Reproduce the [frozen key](../../README.md#verify-the-synthetic-pilot-key) and M2.1C baseline in private directories. In a separate read-only browser pass, record the displayed state, counts and ordered comparison IDs for each offer before joining the audit. Keep the [scripted decisions](../../monitor_pilot_rehearsal.py) separate from that pass and retain the [existing browser checks](../../monitor-pilot-browser.cjs). Record the following separately in the active plan.
+**Scope.** Use [D18 development diagnostics](../EVALUATION.md#review-by-evaluation-purpose). Reproduce the [frozen key](../../README.md#verify-the-synthetic-pilot-key) and M2.1C baseline in private directories. In a separate read-only browser pass, record the displayed state, counts and ordered comparison IDs for each offer before joining the audit. Keep the [scripted decisions](../../monitor_pilot_rehearsal.py) separate from that pass and retain the [existing browser checks](../../monitor-pilot-browser.cjs). Record the following separately in the active plan.
 
 1. **Explanation fidelity.** Verify every reason and count by original offer ID against the sealed audit, including all 72 empty and 28 nonempty lists. Require identical catalog membership, aliases, packet version and suggestion digest. The reference result remains 22/60 hits. Access to a comparison row earns no retrieval credit.
 2. **Comparison coverage.** For all 34 overflow offers check exact membership and order of all 136 rows against the qualifying aliases mapped to original IDs. Check the 18 supported targets and the 8 absent and 8 insufficient controls separately. Confirm all six conflicting singletons show the original values. Record failures by cause and count, including any incorrect preselection or lost draft.
@@ -425,6 +425,18 @@ Pass only the needed display data from [batch preparation](../../monitor_batch.p
 Accept the UI only after the functional and integrity checks pass. Record unresolved usability questions. Scripted checks cannot establish operator comprehension, speed or accuracy. A later human comparison would need its own tasks, participants and measures. No human study, supplier data, paid calls or F1-S access are in scope.
 
 **Planning checks.** At base `b01583f`, preserved the pending M2.1 files. Inspected the rule, batch pipeline, form, tests and rehearsal. Verified the existing M2.1C manifest and referenced hashes, then recounted all 100 audit rows and checked them against the saved suggestions. Updated only this plan and [STATE](../STATE.md). Checked local links and the documentation diff. No application changes, new predictions, browser run or tests in revision 20.
+
+### M2.2C execution (revision 25)
+
+**Complete at base `4fdfa65`.** Keep the English explanations and on-demand comparison for further development. The [report](../m22-form-verification.md) records the measurements, hashes, controls and limits. Both private A–C replays reproduced all 16 files. Added a [DOM capture](../../monitor-pilot-form.cjs), [verifier](../../monitor_pilot_form.py), [offline tests](../../tests/test_monitor_pilot_form.py) and [commands](../../README.md#verify-the-english-form-in-chromium). No application, contract, key, retrieval or dependency changes.
+
+- **Explanation fidelity passed.** Recorded all 100 offers before joining the audit. Verified 12 missing codes, 18 unequal title sets, eight part-number veto cases, 34 overflows and 28 singletons. All 200 options per offer, aliases, packet version and the reconstructed suggestion digest agreed. Still 22/60 hits. Independently reconciled all 15 metric rows.
+- **Comparison coverage passed.** All seven fields and the order of 136/136 qualifying references agreed across 18 supported, eight absent and eight insufficient cases. Zero display mismatches, unintended selections or lost drafts. All six refresh conflicts were visible. A [historical prose error](../m21-synthetic-pilot.md#misleading-suggestions) gave 3/2/1 instead of 4/1/1. Confirmed the correction against both CSVs and frozen judgments, added a [regression test](../../tests/test_monitor_pilot_freeze.py) and repeated the checks.
+- **Transport regression passed.** Two Chromium rehearsals preserved 100/100 downloads each, citations, snapshots and rationales. Both passed retry, rejection, restart and changed-input controls. The 30/20/50 and 60/40/0 exports matched M2.1D. Regeneration was byte-identical. The form grew 0.23%. Import p50 rose to 263.3 ms. An 80-import control traced the difference to the importer version across both forms. Keep strict validation.
+
+**Validation.** The 145 starting tests and 150 final tests passed with CPython 3.12.4. Ruff 0.17.0 passed. The variant fixtures and full DOM checks passed in Chromium 153 and Chrome 159. A clean copy reproduced the observations and rejected output reuse. A deliberately altered observation produced all three expected diagnostics. Checked the diff, report timings, digests and relative links.
+
+**Limits.** The operator still approves every offer. Whether people notice conflicts, find the comparison or review more accurately or quickly is unknown. No human study, supplier data, model calls or F1-S access.
 
 ## M3 — Decide whether to enable automatic matching (blocked for release)
 
@@ -454,4 +466,4 @@ Revision 1 verified the [audit index](000-feasibility.md#acer-part-audit-and-f4-
 
 **Revision 15 planning checks.** At base `b01583f` the working tree was clean. Changed only this plan and [STATE](../STATE.md). Inspected M2 packet creation, shortlist, form, import and export. Reconciled all 11 scenario rows, supplier totals and evidence groups. Checked local links, anchors, whitespace and the documentation diff. No pilot implementation, data generation, tests or experiments.
 
-**Next action.** [M2.2C](#m22c-verify-the-form-and-decide-what-to-keep) is ready for selection. Verify the English form against the frozen pilot separately from the restart and export rehearsal. Keep F1-S sealed.
+**Next action.** Scope architecture and dependency management as a separate task before FastAPI integration. Preserve the [verified offline behavior](../m22-form-verification.md) as a regression reference. Keep F1-S sealed.
