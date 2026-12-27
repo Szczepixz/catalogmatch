@@ -158,6 +158,15 @@ class ExportTests(unittest.TestCase):
                 self.assertFalse(self.export(error="No imported decisions").exists())
                 path.write_bytes(original)
 
+    def test_export_errors_hide_output_paths_and_undecodable_register_text(self):
+        self.submit("0001", ["R1"], "Same model")
+        with self.subTest(problem="missing output directory"):
+            self.assertFalse(self.export("private-directory/out.json", error="Export failed").exists())
+        with closing(sqlite3.connect(self.database)) as db, db:
+            db.execute("UPDATE operator_decisions SET payload=CAST(? AS TEXT)", (b"private-\xff",))
+        with self.subTest(problem="invalid SQLite text"):
+            self.assertFalse(self.export(error="Export failed").exists())
+
     def test_stored_decisions_are_revalidated_before_writing_any_rows(self):
         self.submit("0001", ["R1"], "Same model")
         decision = self.submit("0002", [], "private reason")

@@ -1,7 +1,6 @@
 """Prepare an offline monitor review form or export registered decisions."""
 
 import argparse
-from contextlib import closing
 import csv
 import hashlib
 import io
@@ -10,8 +9,7 @@ from pathlib import Path
 import re
 import sqlite3
 
-from catalogmatch.decision_json import parse_json
-from catalogmatch.review import validate
+from catalogmatch.workflow import read_decisions
 from deterministic_baseline import project
 from operator_review import render_form
 from title_review_shortlist import review_shortlist
@@ -107,33 +105,11 @@ def build_packet(offers_path, catalog_path):
     return {"version": "monitor-batch-v1-" + fingerprint, "query_order": list(cases), "cases": cases}
 
 
-def _read_decisions(packet, database):
-    uri = Path(database).resolve().as_uri() + "?mode=ro"
-    decisions = {}
-    with closing(sqlite3.connect(uri, uri=True)) as connection:
-        rows = connection.execute(
-            "SELECT query_id, payload FROM operator_decisions WHERE packet = ?",
-            (packet["version"],),
-        )
-        for query, payload in rows:
-            if query not in packet["cases"] or query in decisions:
-                raise ValueError("Unknown or duplicate offer in the register")
-            try:
-                decision = parse_json(payload)
-                validate(decision, packet)
-                if decision["query"] != query:
-                    raise ValueError("Decision key mismatch")
-            except ValueError:
-                raise ValueError("Stored decision is invalid for this batch") from None
-            decisions[query] = decision
-    if not decisions:
-        raise ValueError("No imported decisions for these CSV files")
-    return decisions
-
-
 def build_results(packet, database):
     """Keep offer and catalog order independent of the order of operator actions."""
-    decisions = _read_decisions(packet, database)
+    decisions = read_decisions(packet, database)
+    if not decisions:
+        raise ValueError("No imported decisions for these CSV files")
     results = []
     for query in packet["query_order"]:
         decision = decisions.get(query)
@@ -160,6 +136,7 @@ def main():
     export.add_argument("database", type=Path, help="Existing SQLite decision register")
     export.add_argument("output", type=Path, help="New JSON file in an existing directory")
     args = parser.parse_args()
+    action = "Preparation" if args.command == "prepare" else "Export"
     try:
         packet = build_packet(args.offers, args.catalog)
         if args.command == "prepare":
@@ -168,13 +145,17 @@ def main():
             results = build_results(packet, args.database)
             content = json.dumps(results, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
         data = content.encode("utf-8")
+    except sqlite3.Error:
+        parser.exit(1, "Export failed: Cannot access decision register\n")
+    except (ValueError, OSError) as error:
+        parser.exit(1, f"{action} failed: {error}\n")
+    try:
         with args.output.open("xb") as output:
             output.write(data)
     except FileExistsError:
         parser.exit(1, "Output already exists. Choose a new path.\n")
-    except (ValueError, OSError, sqlite3.Error) as error:
-        action = "Preparation" if args.command == "prepare" else "Export"
-        parser.exit(1, f"{action} failed: {error}\n")
+    except OSError:
+        parser.exit(1, f"{action} failed: Cannot write output file\n")
 
 
 if __name__ == "__main__":

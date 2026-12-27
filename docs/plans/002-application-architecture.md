@@ -2,25 +2,25 @@
 
 | Revision | Date | Selected task | Status | Baseline |
 | --- | --- | --- | --- | --- |
-| 3 | 2026-12-27 | M2.3C review logic and strict JSON | review | `d712d90` plus accepted local M2.3B changes |
+| 4 | 2026-12-27 | M2.3D register and decision workflow | review | `9573d59` |
 
 **Approved direction**
 
-Keep the offline commands working from a checkout. Extract a small Python package next to them. A caller with the authoritative batch in memory should be able to validate and store a decision without reading HTML. Keep the file importer for local use. [M2.3C verification](#review-and-json-verification) covers the first extraction.
+Keep the offline commands working from a checkout. Extract a small Python package next to them. [M2.3D](#register-and-workflow-verification) lets a caller validate and store decisions against the authoritative batch in memory without reading HTML. Keep the file importer for trusted local forms.
 
-**Why this matters.** The median CLI import took 263.6 ms across 100 synthetic decisions. Validation against a decoded packet took a fraction of a millisecond in a separate probe. More importantly, a modified form could admit an invalid row and prevent a later export. Reuse the validator and control the source of the packet.
+**Why this matters.** In M2.3A the median CLI import took 263.6 ms across 100 synthetic decisions. More importantly, a modified form could admit an invalid row and prevent a later export. Control the source of the packet and reuse the validator. See the [paired measurements](#decision-timings) for the cost of each path.
 
 [Evidence](#current-system) · [Findings](#findings-and-priorities) · [Design](#proposed-design) · [Reproduction](#reproduction-boundaries) · [Environment](#environment-proposal) · [Tasks](#migration-plan) · [Checks](#validation-matrix) · [Handoff](#handoff)
 
 ## Goal and scope
 
-[Stage 001](001-monitor-workflow.md#m22c-execution-revision-25) owns the evaluated monitor workflow and its historical results. This plan owns reuse, packaging and migration before an HTTP adapter. [M3](001-monitor-workflow.md#m3--decide-whether-to-enable-automatic-matching-blocked-for-release) stays blocked. The owner accepted M2.3A, the migration plan and option B, a modular monolith with a flat application package. After accepting the M2.3B tests, the owner authorized M2.3C including the Unicode fix. Further stages, installations and configuration changes still require approval.
+[Stage 001](001-monitor-workflow.md#m22c-execution-revision-25) owns the evaluated monitor workflow and its historical results. This plan owns reuse, packaging and migration before an HTTP adapter. [M3](001-monitor-workflow.md#m3--decide-whether-to-enable-automatic-matching-blocked-for-release) stays blocked. The owner accepted M2.3A, the migration plan and option B, a modular monolith with a flat application package. The owner accepted B and C and authorized D. Further stages, installations and configuration changes still require approval.
 
 Preserve the [approved batch contracts](001-monitor-workflow.md#m2-batch-contracts-revision-11), [monitor identity v1.1](../EVALUATION.md#monitor-identity-policy-v1), [review policy](../EVALUATION.md#review-by-evaluation-purpose) and [decisions](../DECISIONS.md) D01, D03, D05–D10, D13–D19. D11 is provisional, D12 deferred and O03 remains open until approval. No automatic decision, new retrieval rule, new quality study, final-test access, model execution, new data rights, paid use, API, database migration or deployment. One writer, one selected slice at a time. Follow the [workflow](../WORKFLOW.md) and [publication rules](../DOCUMENTATION.md).
 
 ## Current system
 
-The diagram, inventory and findings below describe the M2.3A baseline. Since [M2.3C](#review-and-json-verification), the renderer and importer use the same in-memory review module. Batch export uses the review and JSON modules directly. Application imports no longer load the archive reader.
+The diagram, inventory and findings below describe the M2.3A baseline. Since [M2.3C](#review-and-json-verification), the renderer and importer use the same in-memory review module. Application imports no longer load the archive reader. [M2.3D](#register-and-workflow-verification) centralizes decision handling and SQLite access.
 
 At review start the working tree was clean. Local main included 4fdfa65 and 1648e17 beyond the local tracking ref 509321d. No fetch or live publication check. The CI result [recorded for 509321d](001-monitor-workflow.md#decision-validation-and-offline-ci-revision-22) predates both commits. 2ff92a8 combined pilot tools with M2.2A, 509321d tightened decision checks and added CI, 4fdfa65 carries the English comparison, and 1648e17 adds verification.
 
@@ -330,8 +330,8 @@ Each row is a separately reviewable change. S denotes a narrow test or setup cha
 | --- | --- | --- | --- | --- |
 | M2.3A | M | done | M2.2C | This review, baseline and handoff |
 | [M2.3B](#m23b--pin-the-application-boundary) | S | done | A and approval | [Compatibility and rejection tests](#operator-contract-verification) |
-| [M2.3C](#m23c--extract-review-and-strict-json) | M | review | B and approval | [Pure review and independent strict JSON](#review-and-json-verification) |
-| [M2.3D](#m23d--reuse-the-register-without-html) | M | draft | C | Direct decision workflow and SQLite adapter |
+| [M2.3C](#m23c--extract-review-and-strict-json) | M | done | B and approval | [Pure review and independent strict JSON](#review-and-json-verification) |
+| [M2.3D](#m23d--reuse-the-register-without-html) | M | review | C and approval | [Direct decision workflow and SQLite adapter](#register-and-workflow-verification) |
 | [M2.3E](#m23e--prepare-and-read-a-batch-without-paths) | M | draft | D | Byte preparation and shared result projection |
 | [M2.3F](#m23f--make-browser-checks-reproducible) | S | draft | B and configuration approval | Optional npm setup and interpreter selection |
 | [M2.3G](#m23g--package-and-test-the-product) | M | draft | E, F and packaging/CI approval | Shippable resource and tested wheel |
@@ -456,7 +456,7 @@ Before starting backend implementation, check each outcome against the candidate
 
 ### Review and JSON verification
 
-**M2.3C · 2026-12-27 · review.** Local main still pointed to `d712d90` with both B documents modified and its test file untracked. Preserved that test byte for byte. The owner authorized this extraction, safe diagnostics and the Unicode correction. No changes to the template, SQL, matching, historical code, data, configuration or dependencies.
+**M2.3C · 2026-12-27 · done.** Local main still pointed to `d712d90` with both B documents modified and its test file untracked. Preserved that test byte for byte. The owner authorized this extraction, safe diagnostics and the Unicode correction. No changes to the template, SQL, matching, historical code, data, configuration or dependencies.
 
 **Implementation.** Added [the package](../../catalogmatch/__init__.py), [review.py](../../catalogmatch/review.py) and [decision_json.py](../../catalogmatch/decision_json.py). Switched [operator_review.py](../../operator_review.py), [operator_decision_import.py](../../operator_decision_import.py) and [monitor_batch.py](../../monitor_batch.py) while retaining the existing root functions. The first mechanical extraction passed the 29 existing focused tests before error handling changed.
 
@@ -475,7 +475,55 @@ Before starting backend implementation, check each outcome against the candidate
 | Variant and Display | The browser fixture passed. The full display replay reproduced the [HTML and observation digests](../m22-form-verification.md#reproduction-and-limits), all 100 explanations, 136 overflow rows, six refresh conflicts and the suggestion seal. |
 | Transport | One full rehearsal completed 100 imports including retry, conflict, restart and changed-input checks. The 30/20/50 partial and both 60/40/0 final exports matched the [published hashes](../m21-synthetic-pilot.md#rehearsal-artifacts). |
 
-**Assessment.** C acceptance checks passed locally. Display and Transport supplemented the planned checks because comparison, decoding and serialization affect both the browser and the register. Reviewed the diff including untracked files, the updated [STATE](../STATE.md), Markdown and relative links. This AI-assisted change awaits owner review. No hosted CI, Linux, installation, new quality study, model execution or F1-S access. The file adapter still trusts embedded evidence. The altered-form probe still blocks a later export and belongs to D. The [UI whitespace discrepancy](#separate-ui-follow-up) remains open.
+**Assessment.** C acceptance checks passed locally. Display and Transport supplemented the planned checks because comparison, decoding and serialization affect both the browser and the register. Reviewed the diff including untracked files, the updated [STATE](../STATE.md), Markdown and relative links. The owner accepted this AI-assisted change. No hosted CI, Linux, installation, new quality study, model execution or F1-S access. The altered-form probe motivated the direct path in D. The [UI whitespace discrepancy](#separate-ui-follow-up) remains open.
+
+### Register and workflow verification
+
+**M2.3D · 2026-12-27 · review.** The owner accepted C and authorized D only, including local compatibility, timing and frozen replay checks. Clean local `main` and `origin/main` both pointed to `9573d59` (B and C). No fetch. All 44 focused and 172 offline tests passed before extraction, as did Ruff 0.17.0. Created a private synthetic register and partial export using that commit in isolation.
+
+**Implementation and trust.** Pass the read-only result of [monitor_batch.build_packet](../../monitor_batch.py) from the original CSV paths to [workflow.record_decision](../../catalogmatch/workflow.py) with each download's raw bytes and the register path. Strict decode, one semantic validation and canonical UTF-8 checking precede SQLite. [operator_decision_import.py](../../operator_decision_import.py) extracts the embedded packet for the same workflow and translates the result to CLI text. Updated the [README](../../README.md#review-a-csv-batch-offline) to explain why this adapter needs a trusted form.
+
+- On example 0001, filling the blank offer part number in the form without changing the version still allowed a citation through file import. Export from the originals rejected the row and a correction conflicted. The authoritative path rejected the same citation before database creation and accepted the correction. It trusts its caller to supply the original packet. No new authentication or repair of prior rows.
+- [register.py](../../catalogmatch/register.py) owns the existing table, parameterized insert with conflict suppression, exact comparison and read-only query. A trace on [Python 3.12](https://docs.python.org/3.12/library/sqlite3.html#transaction-control-via-the-isolation-level-attribute) showed schema initialization before the implicit transaction. The insert and collision lookup shared that transaction. Success committed, conflict rolled back and `closing` released each connection. A failed first write may leave an initialized table. No change to isolation, timeout or journal mode.
+- `WriteResult.INSERTED` and `UNCHANGED` distinguish a first write from an identical retry. Catch `DecisionConflict` and `InvalidStoredDecision` before general input `ValueError`. SQLite access failures propagate as `sqlite3.Error`. A single `mode=ro` statement loads the packet's rows before the connection closes. `workflow.read_decisions` checks membership, duplicates, strict JSON, semantics and the stored key. An empty mapping is valid for this read. `monitor_batch.build_results` retains the empty-export error, ordered projection and existing output format.
+- Two new [export error checks](../../tests/test_monitor_export.py) failed on C. SQLite included private invalid UTF-8 text in its decoding error, and failed file creation printed the destination path. A strict SQLite text decoder now reports invalid stored data. The batch CLI controls register and output errors. The rehearsal's messages, streams and exit codes are unchanged.
+
+**Local verification.** Windows, CPython 3.12.4, SQLite 3.45.3, Node 24.19.0, Playwright 1.62.1 and Chromium 153.0.8010.12. Used existing tools with process-local overrides.
+
+| Check | Evidence |
+| --- | --- |
+| Core | 57 focused and 185 total offline tests passed. Ruff 0.17.0 passed with `check --no-cache .`. [Register tests](../../tests/test_register.py) use real concurrent connections, barrier starts, identical and competing writes, different offers and packets, a trigger failure, held locks on insert and commit, recovery, closure and missing read-only input. Only the test contender uses a zero timeout. |
+| Workflow | [Direct tests](../../tests/test_workflow.py) reuse [B's independent rows](../../tests/test_operator_contracts.py) for both formats, multiple selections, empty drafts, retries with reordered keys, conflicts and both export states. Checked reuse after CSV removal, packet immutability, edited evidence on both sides, IDs, map, inspected snapshot, strict numbers, Unicode and invalid stored data. |
+| Compatibility | D read the legacy unresolved row created by C and repeated its partial export byte for byte. Reordered retry preserved it, replacement failed and D appended the current multi-match row. The schema, column metadata and schema version were unchanged. Integrity checks passed and C exported the extended register identically to D. |
+| Example and Variant | Demo and sample HTML matched C. Verified the synthetic simulator, R1/R1/empty suggestions, unresolved 0002, restart, retry, conflict, partial and repeated final exports, hostile text, exclusive outputs and invalid inputs. Variant passed in Chromium and Chrome 159.0.8154.113. |
+| Pilot | Reproduced 4 inputs, 7 evidence and 5 run files. Verified the external freeze digest, 100 offers, 200 references, 20,000 pairs, 60/20/20 key, pre-join seal, [packet, evaluator and four JSON hashes](../m21-synthetic-pilot.md#reproduction-and-integrity). Still 22/60 hits, 38 empty misses and 72 empty / 28 singleton lists. |
+| Display | Before Transport, matched the [English form, observations and driver hashes](../m22-form-verification.md#reproduction-and-limits). Verified 100 explanations (12/18/8/34/28), all 200 aliases per offer, 136 overflow rows, six refresh conflicts, no unexpected selections and the suggestion seal. |
+| Transport | One full rehearsal reached `complete 100`. Six probes, retry, conflict, restart at 50 and changed-input rejection passed. Checked 100 canonical rows against downloads, original IDs, citations, scripted references and 72 empty drafts separately. The 30/20/50 partial and both byte-identical 60/40/0 final exports matched the [published hashes](../m21-synthetic-pilot.md#rehearsal-artifacts). |
+
+#### Decision timings
+
+On the same Windows machine, repeat the [frozen rehearsal](../../README.md#rehearse-the-synthetic-batch-in-chromium) to obtain the 100 downloads. Use the original CSVs. For C, copy the root application modules, template and package from `git show 9573d59:<path>` into an isolated directory. Use a separate source copy for D. Run each CLI with the same `sys.executable -m`, its own working directory and no injected Python paths. Checked the module locations and baseline blobs. The direct copy omitted the template, generated forms and file importer.
+
+1. Use a fresh register per path and series. Process the `decision` events in `events.jsonl` order, starting with positions 1, 50, 51, 100, 23 and 36. Rotate the first path per offer in the order C, D, direct. Reverse C and D for the second series. After six first writes retry the sixth download and reject the rehearsal's changed rationale. Time each operation with `perf_counter_ns`.
+2. CLI preparation times the full `monitor_batch prepare` subprocess, including packet building, rendering and writing the 9,894,295-byte form. Probe `build_packet` separately inside a process for each CLI. Direct preparation calls it once. Each import includes strict decision decoding, validation, serialization, connection, schema check, transactional write or comparison and close. CLI also includes process lifetime, reading both files and extracting and decoding the whole packet. Direct timing starts with bytes in memory.
+3. Before comparing times, check actual outcomes and exact rows after probes and at 50 and 100. Compare the partial and both final export bytes against the rehearsal. Both series passed. Exclude audits, exports, browser work and the two probes from first-write totals. Use sorted positions 50 and 95. Batch cost adds preparation once. The initial copy script confused the checkout and package directory names before measurement. Corrected the path check and used fresh directories.
+
+| Series and path | Packet ms | Full HTML preparation ms | 100 first writes s | p50 ms | p95 ms | Retry ms | Conflict ms | Batch s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 · C CLI | 84.52 | 270.24 | 25.474 | 254.12 | 261.90 | 248.66 | 253.70 | 25.744 |
+| 1 · D CLI | 88.66 | 291.34 | 25.699 | 256.26 | 265.11 | 248.74 | 253.34 | 25.991 |
+| 1 · D direct | 87.33 | — | 0.390 | 3.85 | 4.43 | 1.00 | 0.91 | 0.478 |
+| 2 · C CLI | 88.95 | 272.12 | 25.681 | 256.05 | 266.72 | 252.92 | 248.99 | 25.953 |
+| 2 · D CLI | 87.85 | 300.55 | 25.784 | 257.15 | 264.54 | 251.17 | 255.67 | 26.085 |
+| 2 · D direct | 90.87 | — | 0.410 | 3.99 | 4.93 | 0.76 | 0.81 | 0.501 |
+
+Including `Path.read_bytes()` for each direct submission gave 0.410 / 0.430 s for the 100 writes and 0.497 / 0.521 s per batch. These timings describe one scripted size and local disk, with a single retry and conflict per path per series. They exclude human effort, HTTP and concurrent load.
+
+**Cost checks.** D CLI first writes took 0.9% and 0.4% longer. In separate C / D probes, median process start through exit with only the importer loaded was 66.03 / 67.11 ms (10 each). Median in-process file import was 160.07 / 160.36 ms (every fifth download from the first, 20 per fresh register). Six more alternating preparations per CLI gave medians of 273.66 / 272.76 ms. The initial preparation gap did not persist. Startup and import overhead could explain part of the small CLI difference. These independent medians cannot isolate a single cause.
+
+A separate instrumented direct replay spent 343.48 of 359.78 ms inside `store_decision` across 100 writes. Counted 100 semantic validations on submission and another 100 on readback. The main saving comes from reusing the packet and removing repeated process and HTML work. SQLite still opens and commits per decision.
+
+**Assessment.** D meets its local acceptance checks and awaits owner review. All 57 focused tests also passed in a temporary source copy without Git metadata or research modules. AI-assisted review covered tracked and new files, publication scope, [STATE](../STATE.md), the timing table against both measurement series, Markdown and 212 local links including 97 heading targets. The caller still owns packet provenance and lifetime. SQLite retains decisions only. The [UI whitespace discrepancy](#separate-ui-follow-up) remains separate. No hosted CI, Linux run, installation, new quality study, model use, F1-S access or work on E.
 
 ## Handoff
 
@@ -483,10 +531,12 @@ The main risk is treating the rendered packet as authoritative across a new trus
 
 **Approval points.** The architecture direction is accepted. Before F and G approve the npm files, Python packaging and CI changes, including supported versions and the build backend. Changes to v1 contracts, existing data, replacement rules, matching policy, identity, evaluation, deployment or significant production dependencies require separate scope. No such change is proposed for B–H.
 
-**Next action.** Review C before authorizing [M2.3D](#m23d--reuse-the-register-without-html). Start D with a trusted prepared packet and a register compatibility check against the file workflow. Keep the SQL transaction and v1 payload unchanged.
+**Next action.** Review D. Only after owner acceptance and authorization, start [M2.3E](#m23e--prepare-and-read-a-batch-without-paths) with byte-for-byte preparation and ordered projection checks against the existing path functions. Keep the file import trust limitation visible.
 
 **Revision 1.** Separated the completed monitor workflow from preparation for the first reusable application package.
 
 **Revision 2.** Recorded approval of the direction, the test-only baseline and the Unicode rejection issue.
 
 **Revision 3.** Recorded B acceptance, the review and JSON extraction, Unicode correction and replay results.
+
+**Revision 4.** Recorded C acceptance, the shared decision workflow, register compatibility, export diagnostic fixes and paired timing runs.

@@ -81,7 +81,7 @@ Offers + catalog (CSV) → Validate → Suggest candidates → Operator review (
 | [Read the batch](monitor_batch.py) | Validate CSV rows, preserve text IDs and bind each batch to the exact input bytes. |
 | [Find candidates](title_review_shortlist.py) | Compare complete model codes, preserve suffixes and exclude conflicting identifiers. Explain why a shortlist is empty. |
 | [Review the evidence](operator-review.template.html) | Compare raw fields, cite evidence from both sides and record a match or an unresolved case. |
-| [Register decisions](operator_decision_import.py) | Check the JSON against the review packet, reject blank citations and prevent conflicting replacements. |
+| [Register decisions](catalogmatch/workflow.py) | Check the JSON against the review packet, reject blank citations and prevent conflicting replacements in [SQLite](catalogmatch/register.py). |
 | [Evaluate models](model_comparison_report.py) | In a separate [simulation](decision_simulation.py), accept the first choice from each valid nonempty list and count errors, abstentions and review volume. |
 
 ## Run locally
@@ -119,6 +119,8 @@ Open `review.html` in your browser. The form embeds the full catalog for every o
 Choose **0002** and expand **Compare Variants**. Compare the open-box offer with the new **R1**. Choose **R2** under **Catalog Reference** to see it separately under **Outside the Group**. Use **Inspect** to view **R1** again. Only **Mark as a Match** selects a match.
 
 The table shows all qualifying references in catalog order, even when the three-suggestion limit suppresses the list. With no group it shows the offer and the inspected reference. Scroll horizontally on narrow screens. Check the original title and description for quantities, accessories and refresh rates (Hz). Response time (ms) is a separate field.
+
+Use the [file importer](operator_decision_import.py) only with an unchanged form you trust. It uses the evidence embedded in the HTML. The packet version alone cannot detect an edited form. A Python caller can instead use [`build_packet`](monitor_batch.py) once on the original CSVs and pass that packet, the raw decision bytes and the database path to [`record_decision`](catalogmatch/workflow.py) for each offer. This path requires no HTML.
 
 In this example from the [synthetic pilot](docs/m21-synthetic-pilot.md#why-the-shortlist-was-empty), four references share the same model and part number. Only **R193** includes the dock listed in the offer. The operator is inspecting it and has yet to select a match.
 
