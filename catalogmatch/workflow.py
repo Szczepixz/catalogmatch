@@ -1,13 +1,30 @@
-"""Record and revalidate decisions against a caller-owned review packet."""
+"""Prepare a monitor batch, record decisions and return revalidated results."""
 
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from .decision_json import parse_json, serialize_decision
 from .register import DecisionConflict, InvalidStoredDecision, WriteResult, read_rows, store_decision
 from .review import validate
 
-__all__ = ["DecisionConflict", "InvalidStoredDecision", "WriteResult", "read_decisions", "record_decision"]
+# The file importer starts a process per decision and never prepares a batch.
+if TYPE_CHECKING:
+    from .batch import BatchResults
+
+__all__ = [
+    "DecisionConflict", "InvalidStoredDecision", "WriteResult",
+    "build_results", "prepare_batch", "read_decisions", "record_decision",
+]
+
+
+def prepare_batch(offers_bytes: bytes, catalog_bytes: bytes) -> dict[str, Any]:
+    """Build a reusable read-only packet from the two original CSV byte sequences."""
+    from .batch import assemble_packet
+    from .csv_input import read_table
+
+    offers = read_table(offers_bytes, "offers", "offer_id")
+    catalog = read_table(catalog_bytes, "catalog", "catalog_id")
+    return assemble_packet(offers, catalog)
 
 
 def record_decision(packet: dict[str, Any], decision_bytes: bytes, database: str | Path) -> WriteResult:
@@ -37,3 +54,13 @@ def read_decisions(packet: dict[str, Any], database: str | Path) -> dict[str, di
             raise InvalidStoredDecision("Stored decision is invalid for this batch") from None
         decisions[query] = decision
     return decisions
+
+
+def build_results(packet: dict[str, Any], database: str | Path) -> "BatchResults":
+    """Require a nonempty batch of decisions and revalidate every row before export."""
+    from .batch import project_results
+
+    decisions = read_decisions(packet, database)
+    if not decisions:
+        raise ValueError("No imported decisions for these CSV files")
+    return project_results(packet, decisions)
