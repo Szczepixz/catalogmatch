@@ -2,7 +2,7 @@
 
 | Revision | Date | Selected task | Status | Baseline |
 | --- | --- | --- | --- | --- |
-| 10 | 2026-12-28 | M2.3H verify the handoff | done | `b68117d` + accepted F and G |
+| 11 | 2026-12-28 | M2.3H verify the handoff | done | `a38cdae` |
 
 **Approved direction**
 
@@ -539,7 +539,7 @@ The private [manifest](../../package.json) pins Playwright 1.62.1 as the sole di
 
 #### Review findings
 
-- **Required for transfer.** A copy restricted to already tracked working paths failed at `import catalogmatch.form`. Seven required files are untracked at review time. Include `catalogmatch/form.py`, `catalogmatch/templates/operator-review.template.html`, `pyproject.toml`, `MANIFEST.in`, `tests/check_wheel.py`, `package.json` and `package-lock.json` with the tracked edits and old template deletion in any future handoff. The index was left unchanged.
+- **Transfer verified.** Before publication, copying only tracked working paths omitted seven files and broke `import catalogmatch.form`. Commit `a38cdae` includes the form module, moved template, Python and npm manifests, npm lock, source archive rule and wheel check. Its 116 tracked files include all 82 code and configuration files with the same combined digest as the reviewed candidate.
 - **Packaging defect fixed.** The original wheel was complete. The [setuptools default file selection](https://setuptools.pypa.io/en/latest/userguide/miscellaneous.html) also put 30 test modules into the source archive without their research modules or examples. Discovery there produced 39 errors and two failures. `prune tests` keeps those tests in the checkout. Built the source archive with `setuptools.build_meta.build_sdist` in a separate environment and rebuilt a wheel from it with isolated `pip wheel --no-deps`. The final archive contained exactly 25 files, including the 16 product files. All 20 wheel entries were byte-identical across the original build, corrected build and rebuild from source archive. ZIP hashes varied. Repeated installation, discovery and lint after the fix. All product and replay inputs were unchanged.
 - **Trust boundary confirmed.** A synthetic form with an invented part number and unchanged version admitted an invalid citation in file mode. Export using the originals rejected the stored row. Direct submission against the original packet rejected the citation before SQLite access, even with the invented offer in the payload. Keep file mode restricted to trusted local forms. The [UI whitespace issue](#separate-ui-follow-up) remains separate.
 
@@ -572,9 +572,18 @@ Repeated the [paired procedure](#decision-timings) using the C sources from `957
 
 #### Linux and GitHub Actions
 
-**Unverified for this candidate.** The GitHub API reported two completed runs. The [latest Linux job](https://github.com/Szczepixz/catalogmatch/actions/runs/52117415915) passed source tests and lint on remote `main` at `9573d59`, before D–H. Zero runs for local HEAD, which itself predates the working changes. The new wheel and manual browser jobs have no hosted result. No WSL installation, Docker or Podman on this host. Verified the three action SHAs against release tags, ran actionlint 1.7.12 and checked all four shell blocks with Git Bash `-n`. These checks and the LF copy provide no Linux execution evidence.
+**At acceptance.** The [previous Linux run](https://github.com/Szczepixz/catalogmatch/actions/runs/52117415915) covered only source tests and lint at `9573d59`. Local checks covered the three action SHAs, actionlint 1.7.12 and Git Bash syntax. The candidate had no hosted result yet.
 
-**Outstanding check.** Once the complete candidate is available on GitHub through a separately authorized publication, verify the [workflow](../../.github/workflows/ci.yml) at its exact SHA. A manual dispatch must show both Python and Chromium jobs succeeding, including the two Python launchers. Check editable installation on Linux separately. Record the SHA, run URL and outcomes before claiming cross-platform support. No commit, push or dispatch was performed.
+**After publication · 2026-12-28.** Local HEAD, remote `main` and both [CI](../../.github/workflows/ci.yml) runs matched [`a38cdaea672fa0c22d41b82dfb9061bfc96fad99`](https://github.com/Szczepixz/catalogmatch/commit/a38cdaea672fa0c22d41b82dfb9061bfc96fad99). Checked the job conclusions, steps and logs.
+
+| Trigger | Python 3.12.16 on Ubuntu 26.04 | Chromium |
+| --- | --- | --- |
+| [Push](https://github.com/Szczepixz/catalogmatch/actions/runs/52190736260) | 193 source tests, Ruff, isolated wheel build, `pip check` and two installed tests passed | Skipped by the event condition |
+| [Manual dispatch](https://github.com/Szczepixz/catalogmatch/actions/runs/52190884968) | All the same checks passed again | [Both Variant runs passed](https://github.com/Szczepixz/catalogmatch/actions/runs/52190884968/job/161390093047) |
+
+The browser job used Ubuntu 26.04, CPython 3.12.16 and Node 24.19.0. It installed the locked dependencies with npm 12.1.0 and `NODE_PATH` unset. The log confirmed two passes on Chromium 151.0.7922.34 from a checkout path containing a space. The first used the default `python3.12` and the second used `CATALOGMATCH_PYTHON` pointing to a virtual environment under `fixture python`.
+
+**Coverage limits.** The Linux jobs cover source execution, a regular wheel install and the [Variant fixture](../../tests/operator-variants.cjs). Linux editable installation and the full frozen Display and Transport replay remain unverified. The Windows replay used CPython 3.12.4 for exact reproduction.
 
 ## Handoff
 
@@ -582,7 +591,7 @@ The main risk is treating the rendered packet as authoritative across a new trus
 
 **Approval points.** The architecture direction, F setup and G packaging and CI changes are approved. Changes to v1 contracts, existing data, replacement rules, matching policy, identity, evaluation, deployment or significant production dependencies require separate scope. No such change is proposed for B–H.
 
-**GO for API design only.** The [readiness checks](#readiness-for-fastapi) establish a reusable trusted-input workflow and a complete offline package on Windows. The [Linux evidence gap](#linux-and-github-actions) limits portability claims. Stage 002 is complete. Await separate owner approval before starting API design. D11 remains provisional and the broader O03 decision remains open. Future design must address input ownership, durability across restarts, concurrency, error mapping and dependency locking.
+**GO for API design only.** The [readiness checks](#readiness-for-fastapi) establish a reusable trusted-input workflow. The installed wheel and browser fixture passed on Windows and [Linux](#linux-and-github-actions). Stage 002 is complete. Await separate owner approval before starting API design. D11 remains provisional and the broader O03 decision remains open. Future design must address input ownership, durability across restarts, concurrency, error mapping and dependency locking.
 
 **Revision 1.** Separated the completed monitor workflow from preparation for the first reusable application package.
 
@@ -603,3 +612,5 @@ The main risk is treating the rendered packet as authoritative across a new trus
 **Revision 9.** Recorded G acceptance, H verification, the source archive correction, measured costs and the design decision.
 
 **Revision 10.** Recorded owner acceptance of H and completion of Stage 002. Linux and hosted verification remain open.
+
+**Revision 11.** Verified the published candidate and recorded both hosted Linux runs, including the manual Chromium results and coverage limits.

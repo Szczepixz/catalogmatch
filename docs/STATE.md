@@ -2,7 +2,7 @@
 
 Updated: 2026-12-28
 
-**Current state.** The owner accepted [M2.3H](plans/002-application-architecture.md#handoff-verification), completing Stage 002. The offline workflow, distribution and frozen replay passed on Windows. [Linux and hosted CI](plans/002-application-architecture.md#linux-and-github-actions) remain unverified for this candidate.
+**Current state.** The owner accepted [M2.3H](plans/002-application-architecture.md#handoff-verification), completing Stage 002. At `a38cdae`, [GitHub Actions on Linux](plans/002-application-architecture.md#linux-and-github-actions) passed the source tests, lint, installed wheel checks and both Chromium launcher checks. The full frozen replay was verified on Windows.
 
 **Next action.** Await explicit approval to start [FastAPI design](plans/002-application-architecture.md#handoff). Keep the file importer restricted to trusted local forms.
 
