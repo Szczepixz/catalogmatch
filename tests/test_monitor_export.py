@@ -168,6 +168,7 @@ class ExportTests(unittest.TestCase):
             ("0002", '{"reason":"duplicate",' + original[1:]),
             ("0002", '{"extra":NaN,' + original[1:]),
             ("0002", '{"extra":1e999,' + original[1:]),
+            ("0002", json.dumps(dict(decision, extra={"\ud800": "invalid key"}))),
             ("0002", json.dumps(dict(decision, evidence={
                 "R1": {"left": ["manufacturer part number"], "right": ["model name"]},
             }))),

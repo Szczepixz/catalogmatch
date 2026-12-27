@@ -2,25 +2,10 @@
 
 import json
 from pathlib import Path
-import re
 
+from catalogmatch.review import attribute, comparison
 
-def attribute(record, field):
-    raw = record.get(field)
-    if isinstance(raw, str) and raw.strip() and raw.strip() != "Item type:":
-        return {"field": field, "value": raw}
-    if field == "response time":
-        times = re.findall(r"\b(\d+(?:[.,]\d+)?)\s*ms\b", record.get("<page title>", ""), re.I)
-        if len(times) == 1:
-            return {"field": "<page title>", "value": times[0] + " ms"}
-    return {"field": None, "value": None}
-
-
-def comparison(offer, reference):
-    return {
-        field: {"offer": attribute(offer, field), "reference": attribute(reference, field)}
-        for field in ("response time", "condition")
-    }
+__all__ = ["attribute", "comparison", "render_form"]
 
 
 def render_form(packet):

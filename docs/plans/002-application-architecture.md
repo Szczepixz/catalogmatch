@@ -2,11 +2,11 @@
 
 | Revision | Date | Selected task | Status | Baseline |
 | --- | --- | --- | --- | --- |
-| 1 | 2026-12-26 | M2.3A architecture review and plan | Review complete, implementation awaiting approval | `1648e176541ac0929c7124ebe89040d5cce47f8f` |
+| 3 | 2026-12-27 | M2.3C review logic and strict JSON | review | `d712d90` plus accepted local M2.3B changes |
 
-**Recommendation**
+**Approved direction**
 
-Keep the offline commands working from a checkout. Extract a small Python package next to them. A caller with the authoritative batch in memory should be able to validate and store a decision without reading HTML. Keep the file importer for local use. Start with [M2.3B](#m23b--pin-the-application-boundary) only after approval.
+Keep the offline commands working from a checkout. Extract a small Python package next to them. A caller with the authoritative batch in memory should be able to validate and store a decision without reading HTML. Keep the file importer for local use. [M2.3C verification](#review-and-json-verification) covers the first extraction.
 
 **Why this matters.** The median CLI import took 263.6 ms across 100 synthetic decisions. Validation against a decoded packet took a fraction of a millisecond in a separate probe. More importantly, a modified form could admit an invalid row and prevent a later export. Reuse the validator and control the source of the packet.
 
@@ -14,11 +14,13 @@ Keep the offline commands working from a checkout. Extract a small Python packag
 
 ## Goal and scope
 
-[Stage 001](001-monitor-workflow.md#m22c-execution-revision-25) owns the evaluated monitor workflow and its historical results. This plan owns reuse, packaging and migration before an HTTP adapter. [M3](001-monitor-workflow.md#m3--decide-whether-to-enable-automatic-matching-blocked-for-release) stays blocked. Only analysis, local offline verification and these planning documents were authorized. All design and configuration below is proposed. No implementation stage is authorized by this document.
+[Stage 001](001-monitor-workflow.md#m22c-execution-revision-25) owns the evaluated monitor workflow and its historical results. This plan owns reuse, packaging and migration before an HTTP adapter. [M3](001-monitor-workflow.md#m3--decide-whether-to-enable-automatic-matching-blocked-for-release) stays blocked. The owner accepted M2.3A, the migration plan and option B, a modular monolith with a flat application package. After accepting the M2.3B tests, the owner authorized M2.3C including the Unicode fix. Further stages, installations and configuration changes still require approval.
 
 Preserve the [approved batch contracts](001-monitor-workflow.md#m2-batch-contracts-revision-11), [monitor identity v1.1](../EVALUATION.md#monitor-identity-policy-v1), [review policy](../EVALUATION.md#review-by-evaluation-purpose) and [decisions](../DECISIONS.md) D01, D03, D05–D10, D13–D19. D11 is provisional, D12 deferred and O03 remains open until approval. No automatic decision, new retrieval rule, new quality study, final-test access, model execution, new data rights, paid use, API, database migration or deployment. One writer, one selected slice at a time. Follow the [workflow](../WORKFLOW.md) and [publication rules](../DOCUMENTATION.md).
 
 ## Current system
+
+The diagram, inventory and findings below describe the M2.3A baseline. Since [M2.3C](#review-and-json-verification), the renderer and importer use the same in-memory review module. Batch export uses the review and JSON modules directly. Application imports no longer load the archive reader.
 
 At review start the working tree was clean. Local main included 4fdfa65 and 1648e17 beyond the local tracking ref 509321d. No fetch or live publication check. The CI result [recorded for 509321d](001-monitor-workflow.md#decision-validation-and-offline-ci-revision-22) predates both commits. 2ff92a8 combined pilot tools with M2.2A, 509321d tightened decision checks and added CI, 4fdfa65 carries the English comparison, and 1648e17 adds verification.
 
@@ -327,8 +329,8 @@ Each row is a separately reviewable change. S denotes a narrow test or setup cha
 | Stage | Size | Status | Depends on | Deliverable |
 | --- | --- | --- | --- | --- |
 | M2.3A | M | done | M2.2C | This review, baseline and handoff |
-| [M2.3B](#m23b--pin-the-application-boundary) | S | draft | A and approval | Focused compatibility and rejection tests |
-| [M2.3C](#m23c--extract-review-and-strict-json) | M | draft | B and architecture approval | Pure review and independent strict JSON |
+| [M2.3B](#m23b--pin-the-application-boundary) | S | done | A and approval | [Compatibility and rejection tests](#operator-contract-verification) |
+| [M2.3C](#m23c--extract-review-and-strict-json) | M | review | B and approval | [Pure review and independent strict JSON](#review-and-json-verification) |
 | [M2.3D](#m23d--reuse-the-register-without-html) | M | draft | C | Direct decision workflow and SQLite adapter |
 | [M2.3E](#m23e--prepare-and-read-a-batch-without-paths) | M | draft | D | Byte preparation and shared result projection |
 | [M2.3F](#m23f--make-browser-checks-reproducible) | S | draft | B and configuration approval | Optional npm setup and interpreter selection |
@@ -337,7 +339,7 @@ Each row is a separately reviewable change. S denotes a narrow test or setup cha
 
 ### M2.3B — Pin the application boundary
 
-**Start here after approval.** Read [the contracts](001-monitor-workflow.md#m2-batch-contracts-revision-11), [decision fixes](001-monitor-workflow.md#decision-validation-and-offline-ci-revision-22), [test_monitor_batch.py](../../tests/test_monitor_batch.py), [test_monitor_export.py](../../tests/test_monitor_export.py), [test_operator_demo.py](../../tests/test_operator_demo.py) and the four root operator/batch modules. Confirm `git status --short --branch` and inspect intervening changes. Run the existing focused tests first. Do not start package work.
+**Baseline.** Check [the contracts](001-monitor-workflow.md#m2-batch-contracts-revision-11), [decision fixes](001-monitor-workflow.md#decision-validation-and-offline-ci-revision-22), [test_monitor_batch.py](../../tests/test_monitor_batch.py), [test_monitor_export.py](../../tests/test_monitor_export.py), [test_operator_demo.py](../../tests/test_operator_demo.py) and the four root operator/batch modules. Confirm `git status --short --branch` and inspect intervening changes. Run the existing focused tests first. Do not start package work.
 
 - **Scope and reason.** Add only uncovered cases in `tests/test_operator_contracts.py` or the nearest existing test. Current tests cover rejection, draft handling and order well. The next extraction needs observable parity between the real CLI and in-process calls. Use tiny synthetic CSV bytes and temporary paths. No production, template, manifest, CI or historical changes.
 - **Cases.** Exercise the real `python -m operator_decision_import` via `sys.executable` for a legacy decision without snapshots and a current multi-selection with snapshots. Check canonical stored text against an independently specified expectation, including Unicode, nested key order and unchanged list order. Retry with reordered JSON object members, then attempt a conflicting replacement. Cross-check explicit results from the original CSVs in a new process. Verify no register creation on invalid input including malformed shape, missing packet, duplicate nested keys, overflow and snapshot mismatch. Reuse existing coverage instead of duplicating every case.
@@ -385,7 +387,9 @@ Each row is a separately reviewable change. S denotes a narrow test or setup cha
 - **Acceptance.** Run the full relevant matrix once on the final candidate and reconcile [readiness](#readiness-for-fastapi). Use one complete transport rehearsal plus independent repeat when behavior, nondeterminism or an intentional new reference is at issue. Compare to the published pair. Verify hosted checks on the actual revision if available.
 - **Risk and fallback.** Conflating local and hosted evidence or a synthetic pass with quality approval. Mark missing checks explicitly and reopen only the affected stage if a gate fails. Output a go/no-go for API design, never implicit permission to implement it.
 
-**Separate follow-up for the UI defect.** After the unchanged-form baseline, scope the U+0085 correction as a small behavior change in the template and `tests/operator-variants.cjs`. Reproduce in Chrome and Chromium before changing it. Keep raw text intact, assert that unusable fields cannot be cited and a saved draft remains importable. Compare old and new visuals, downloads, DOM observations and exports. Keep the historical HTML digest and record an intentional new reference separately. Restore the prior template if broader behavior changes. This edge case does not require changing product identity or blocking the direct workflow.
+### Separate UI follow-up
+
+After the unchanged-form baseline, scope the U+0085 correction as a small behavior change in the template and `tests/operator-variants.cjs`. Reproduce in Chrome and Chromium before changing it. Keep raw text intact, assert that unusable fields cannot be cited and a saved draft remains importable. Compare old and new visuals, downloads, DOM observations and exports. Keep the historical HTML digest and record an intentional new reference separately. Restore the prior template if broader behavior changes. This edge case does not require changing product identity or blocking the direct workflow.
 
 ## Validation matrix
 
@@ -430,12 +434,59 @@ Before starting backend implementation, check each outcome against the candidate
 - Documentation checks covered both diffs including the untracked plan, 106 local links including 58 heading targets, Markdown parsing, the embedded TOML and JSON, PowerShell syntax, whitespace and publication scope. The first Git Bash launch was blocked in the sandbox. A syntax-only retry passed for both shell examples. Mermaid blocks received a structural check only.
 - No hosted CI or remote status check, bundled Chromium run, package install, Linux execution, live inference, private historical data replay, new matching experiment or F1-S access. Proposed configuration and future commands remain untested.
 
+### Operator contract verification
+
+**M2.3B · 2026-12-27 · done.** Started on clean local main at `d712d90`, three commits ahead of the local tracking ref `509321d`. The only change since `1648e17` was the committed M2.3A plan and state update. Added [test_operator_contracts.py](../../tests/test_operator_contracts.py) and updated this plan and [STATE](../STATE.md). No changes to existing tests, product code, template, configuration, datasets or seals.
+
+**Gaps and checks.** Existing tests covered direct imports, blank fields, corrupt stored rows, drafts and result order. They decoded stored JSON or compared repeated exports. None invoked the importer CLI. Run `python -m unittest discover -s tests -p test_operator_contracts.py -v` with Python 3.12 from the root.
+
+- Two synthetic offers and three references exercise legacy unresolved and current multi-match decisions. Separate Python and CLI registers must contain the same explicit v1 rows. Handwritten payload text fixes Unicode, nested key order, a finite extra field, citations, title fallback and snapshots for selected and inspected references. Reversing object members must preserve arrays and retry identity. A conflicting rationale must leave the original row intact.
+- Independent result rows check partial and completed exports against direct calls and fresh CLI processes. Selection order differs from catalog order. The tests compare UTF-8 bytes including indentation and final LF, repeat the final export and change one CSV line ending. They check both streams and exit codes, including the exact [rehearsal](../../monitor_pilot_rehearsal.py) messages.
+- Invalid shapes, missing embedded packet, duplicate nested keys, NaN, `1e999`, missing or unusable citations and a changed snapshot for the inspected but unselected reference must fail before register creation. The snapshot test also checks an existing register and a subsequent valid submission. Malformed-input checks allow safer diagnostics in C.
+
+**Validation.** Windows, CPython 3.12.4, SQLite 3.45.3. All 22 focused tests passed before and after. The full offline suite passed 150 before and 157 after. All seven new tests also passed in reverse order in a temporary directory with only their source dependencies, no checkout metadata or `PYTHONPATH`. Ruff 0.17.0 passed `ruff check --no-cache .` before and after via an existing executable outside PATH.
+
+**Example.** Scripted JSON submissions against CLI-generated forms verified the demo retry, synthetic simulator controls and the README CSV walkthrough. Suggestions were R1, R1 and empty. The partial result showed match, unresolved and pending. After identical form regeneration the last offer became unresolved. Two final exports were byte-identical. Checked non-overwrite, invalid inputs, escaped hostile text, conflict preservation and rejection of changed CSV bytes. No browser, full pilot, timing, hosted CI, Linux, model run, matching evaluation or F1-S access.
+
+**Open findings.** Temporary probes reconfirmed the unknown ID in stderr (C) and the altered form that admitted a row, blocked export and prevented correction (D). The importer rejects a U+0085-only citation. The browser discrepancy remains a [separate UI follow-up](#separate-ui-follow-up). No test requires these defects to persist.
+
+**Unicode finding, corrected in [M2.3C](#review-and-json-verification).** An otherwise valid decision for example 0001 with the JSON reason `"\ud800"` caused import to exit 1 during UTF-8 binding, after creating an empty SQLite table. With a prior valid row, the same probe for 0002 left the database byte-identical and a valid retry succeeded.
+
+**Assessment.** The scoped B checks passed and the owner accepted the stage. AI-assisted implementation and local review covered the diff including the new file, publication scope, Markdown and 112 local links including 61 heading targets. The direct call here still takes a form path. The trusted in-memory workflow belongs to D.
+
+### Review and JSON verification
+
+**M2.3C · 2026-12-27 · review.** Local main still pointed to `d712d90` with both B documents modified and its test file untracked. Preserved that test byte for byte. The owner authorized this extraction, safe diagnostics and the Unicode correction. No changes to the template, SQL, matching, historical code, data, configuration or dependencies.
+
+**Implementation.** Added [the package](../../catalogmatch/__init__.py), [review.py](../../catalogmatch/review.py) and [decision_json.py](../../catalogmatch/decision_json.py). Switched [operator_review.py](../../operator_review.py), [operator_decision_import.py](../../operator_decision_import.py) and [monitor_batch.py](../../monitor_batch.py) while retaining the existing root functions. The first mechanical extraction passed the 29 existing focused tests before error handling changed.
+
+- Validate decoded objects, string lists, strict boolean flags and citations in memory. Recompute submitted snapshots from the offer and references, including the inspected reference. Keep optional fields and empty unselected drafts. The CLI reports controlled errors for malformed structures, unknown offers, unreadable files and storage failures.
+- Both read paths use independent JSON hooks for duplicates, non-finite constants and float overflow. Check decoded keys and values for unpaired surrogates, skipping a second traversal of ASCII packets without possible surrogate escapes. Check UTF-8 encoding of the canonical text before opening SQLite. Arrays, extra fields, raw Unicode and sorted object keys retain their v1 representation.
+- Added [test_review.py](../../tests/test_review.py) and [test_decision_json.py](../../tests/test_decision_json.py). Extended [stored decision checks](../../tests/test_monitor_export.py) with a lone surrogate in a nested key. New tests reproduced raw lookup and type errors, the disclosed query and file path, and the empty table left by a lone surrogate before the fixes. A test initially assumed valid JSON nested 2,000 levels must fail. Python accepted it. The malformed-input test now uses unclosed arrays without imposing a new nesting limit.
+
+**Checks on Windows.** CPython 3.12.4, SQLite 3.45.3, Node 24.19.0, Playwright 1.62.1 and existing Chromium 153.0.8010.12 via the executable override.
+
+| Check | Observed result |
+| --- | --- |
+| Core | 157 tests before, 172 after. All 44 focused tests passed. Ruff 0.17.0 passed before and after. All 22 B and C tests passed in a temporary source copy without the archive reader or research files. The two pure modules imported without SQLite or CLI adapters. |
+| Unicode and errors | The unknown query disappeared from stderr. An escaped lone surrogate failed before database creation and left an existing database byte-identical. A valid pair survived SQLite as Unicode. Three corrupt stored payloads failed export without output. |
+| Example | Demo and sample form SHA-256 values matched the pre-extraction files. Verified the synthetic simulator, suggestions, unresolved decision, retry, conflict, restart, both export states, non-overwrite, hostile text and changed inputs. |
+| Pilot | Regenerated 4 inputs, 7 evidence files and 5 run files. Verified the external freeze digest, 60/20/20 key, 20,000 pairs, [packet, evaluator and four digests](../m21-synthetic-pilot.md#reproduction-and-integrity) and the pre-join seal. Still 22/60 hits, 38 empty misses and 72 empty / 28 singleton lists. |
+| Variant and Display | The browser fixture passed. The full display replay reproduced the [HTML and observation digests](../m22-form-verification.md#reproduction-and-limits), all 100 explanations, 136 overflow rows, six refresh conflicts and the suggestion seal. |
+| Transport | One full rehearsal completed 100 imports including retry, conflict, restart and changed-input checks. The 30/20/50 partial and both 60/40/0 final exports matched the [published hashes](../m21-synthetic-pilot.md#rehearsal-artifacts). |
+
+**Assessment.** C acceptance checks passed locally. Display and Transport supplemented the planned checks because comparison, decoding and serialization affect both the browser and the register. Reviewed the diff including untracked files, the updated [STATE](../STATE.md), Markdown and relative links. This AI-assisted change awaits owner review. No hosted CI, Linux, installation, new quality study, model execution or F1-S access. The file adapter still trusts embedded evidence. The altered-form probe still blocks a later export and belongs to D. The [UI whitespace discrepancy](#separate-ui-follow-up) remains open.
+
 ## Handoff
 
 The main risk is treating the rendered packet as authoritative across a new trust boundary. Performance work must preserve strict validation. The second risk is breaking an earlier freeze while adjusting imports or checkout paths. The selected migration keeps historical code in place and verifies behavior separately from source provenance.
 
-**Approval points.** The next request must authorize B. Before C confirm the package boundary, preserved root interfaces and direct packet workflow. Before F and G approve the npm files, Python packaging and CI changes, including supported versions and the build backend. These decisions may be approved together. Changes to v1 contracts, existing data, replacement rules, matching policy, identity, evaluation, deployment or significant production dependencies require separate scope. No such change is proposed for B–H.
+**Approval points.** The architecture direction is accepted. Before F and G approve the npm files, Python packaging and CI changes, including supported versions and the build backend. Changes to v1 contracts, existing data, replacement rules, matching policy, identity, evaluation, deployment or significant production dependencies require separate scope. No such change is proposed for B–H.
 
-**Next action.** After approval, execute only [M2.3B](#m23b--pin-the-application-boundary). Inspect changes since the recorded base and start with the focused batch, export and demo tests. Stop at a verified test-only handoff. No installation, migration, paid service or Git operation follows from this plan.
+**Next action.** Review C before authorizing [M2.3D](#m23d--reuse-the-register-without-html). Start D with a trusted prepared packet and a register compatibility check against the file workflow. Keep the SQL transaction and v1 payload unchanged.
 
-**Revision 1.** Separated the completed monitor workflow from preparation for the first reusable application package. Implementation remains pending.
+**Revision 1.** Separated the completed monitor workflow from preparation for the first reusable application package.
+
+**Revision 2.** Recorded approval of the direction, the test-only baseline and the Unicode rejection issue.
+
+**Revision 3.** Recorded B acceptance, the review and JSON extraction, Unicode correction and replay results.

@@ -10,8 +10,9 @@ from pathlib import Path
 import re
 import sqlite3
 
+from catalogmatch.decision_json import parse_json
+from catalogmatch.review import validate
 from deterministic_baseline import project
-from operator_decision_import import parse_json, validate
 from operator_review import render_form
 from title_review_shortlist import review_shortlist
 
@@ -119,10 +120,10 @@ def _read_decisions(packet, database):
                 raise ValueError("Unknown or duplicate offer in the register")
             try:
                 decision = parse_json(payload)
+                validate(decision, packet)
                 if decision["query"] != query:
                     raise ValueError("Decision key mismatch")
-                validate(decision, packet)
-            except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
+            except ValueError:
                 raise ValueError("Stored decision is invalid for this batch") from None
             decisions[query] = decision
     if not decisions:
