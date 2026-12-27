@@ -1063,7 +1063,7 @@ All 20 shortlist suggestions are accounted for: three confirmed equivalents, two
 
 ## Local operator workflow (revision 60)
 
-Built a [standalone operator interface template](../../operator-review.template.html) and populated a private offline copy with two R59 cases: one with confirmed equivalents and one with conflicting regional identifiers. Each exposes both suggestions and its remaining catalog reference. The operator can inspect original fields, cite evidence from both sides and record either a reference or an unresolved disposition with a rationale. The browser stores one explicit decision per query and packet version. The next explicit save replaces that decision.
+Built a [standalone operator interface template](../../catalogmatch/templates/operator-review.template.html) and populated a private offline copy with two R59 cases: one with confirmed equivalents and one with conflicting regional identifiers. Each exposes both suggestions and its remaining catalog reference. The operator can inspect original fields, cite evidence from both sides and record either a reference or an unresolved disposition with a rationale. The browser stores one explicit decision per query and packet version. The next explicit save replaces that decision.
 
 Validated both paths in offline Chrome with disposable decisions. After a reload, both queries restored their own inspected reference, disposition, evidence fields and rationale. This verifies the workflow only. Next try the interface in an operator walkthrough before deciding whether it warrants changes.
 

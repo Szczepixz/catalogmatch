@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools==84.2.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "catalogmatch"
+version = "0.1.0"
+description = "Offline monitor variant review and decision import"
+requires-python = ">=3.12,<3.13"
+dependencies = []
+classifiers = ["Private :: Do Not Upload"]
+
+[dependency-groups]
+dev = ["ruff==0.17.0"]
+
+[tool.setuptools]
+packages = ["catalogmatch"]
+py-modules = [
+    "monitor_batch",
+    "operator_decision_import",
+    "operator_review",
+    "operator_demo",
+    "deterministic_baseline",
+    "title_identifier_baseline",
+    "title_review_shortlist",
+]
+include-package-data = false
+
+[tool.setuptools.package-data]
+catalogmatch = ["templates/operator-review.template.html"]

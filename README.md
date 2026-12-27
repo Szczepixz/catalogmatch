@@ -80,7 +80,7 @@ Offers + catalog (CSV) → Validate → Suggest candidates → Operator review (
 | --- | --- |
 | [Read the batch](catalogmatch/csv_input.py) | Validate CSV rows, preserve text IDs and bind each [review packet](catalogmatch/batch.py) to the exact input bytes. |
 | [Find candidates](title_review_shortlist.py) | Compare complete model codes, preserve suffixes and exclude conflicting identifiers. Explain why a shortlist is empty. |
-| [Review the evidence](operator-review.template.html) | Compare raw fields, cite evidence from both sides and record a match or an unresolved case. |
+| [Review the evidence](catalogmatch/templates/operator-review.template.html) | Compare raw fields, cite evidence from both sides and record a match or an unresolved case. |
 | [Register decisions](catalogmatch/workflow.py) | Check the JSON against the review packet, reject blank citations and prevent conflicting replacements in [SQLite](catalogmatch/register.py). |
 | [Evaluate models](model_comparison_report.py) | In a separate [simulation](decision_simulation.py), accept the first choice from each valid nonempty list and count errors, abstentions and review volume. |
 
@@ -92,9 +92,88 @@ Run commands from the repository root with Python 3.12. The examples below use t
 py -3.12 -m unittest discover -s tests -v
 ```
 
-The [GitHub Actions workflow](.github/workflows/ci.yml) runs the offline Python tests and [Ruff checks](ruff.toml) on Linux for pushes and pull requests. The tests use synthetic inputs and the standard library. To run the optional lint step in a development environment, install `ruff==0.17.0` and run `ruff check .`.
+The tests use synthetic inputs and the standard library. The [GitHub Actions workflow](.github/workflows/ci.yml) runs them from source on Linux before installing the [lint tools](ruff.toml) and checking the wheel. Pushes and pull requests use this Python job. A manual run also checks Chromium in a separate job.
 
-For the optional [variant comparison check](tests/operator-variants.cjs), run `node tests/operator-variants.cjs` with Python 3.12 and the [local Chromium setup](#rehearse-the-synthetic-batch-in-chromium) (tested with Node.js 24.19.0 and Playwright 1.62.1). It creates its own fictional CSVs, downloads two decisions and imports them into a temporary register.
+### Optional Python installation
+
+The [private package](pyproject.toml) includes the offline commands, the [batch workflow](catalogmatch/workflow.py), matching rules and [review form](catalogmatch/form.py). It has no third-party runtime dependencies. Use the repository checkout for tests, experiments, browser tools and sample CSVs. The wheel and [source distribution](MANIFEST.in) exclude these files.
+
+<details>
+<summary>Set up development tools and test an installed wheel</summary>
+
+Use CPython 3.12 and fresh environments. Setup and isolated builds may download tools. Use the editable installation for development or replace `-e .` with `.` for a regular install. The `dev` group supplies Ruff. You can skip that group and the lint command for a product-only install.
+
+**Windows PowerShell**
+
+```powershell
+py -3.12 -m venv .venv
+$python = (Resolve-Path .venv\Scripts\python.exe).Path
+& $python -m pip install --only-binary=:all: pip==26.3.1
+& $python -m pip install --only-binary=:all: --group dev
+& $python -m pip install -e .
+& $python -m ruff check .
+```
+
+**Linux or macOS**
+
+```sh
+python3.12 -m venv .venv
+python="$PWD/.venv/bin/python"
+"$python" -m pip install --only-binary=:all: pip==26.3.1
+"$python" -m pip install --only-binary=:all: --group dev
+"$python" -m pip install -e .
+"$python" -m ruff check .
+```
+
+Build into an empty output directory. Install the wheel alone in a second environment. The [wheel check](tests/check_wheel.py) verifies the installed files and dependencies, copies the sample CSVs to a temporary directory, runs the CLI there and compares the export with the Python workflow. Isolated mode (`-I`) keeps the checkout and `PYTHONPATH` off the import path.
+
+**Windows PowerShell**
+
+```powershell
+& $python -m pip wheel --no-deps --wheel-dir dist .
+$check = Join-Path $env:TEMP (New-Guid).ToString()
+& $python -m venv $check
+$installed = Join-Path $check 'Scripts\python.exe'
+& $installed -I -m pip install --no-index (Get-Item dist\*.whl).FullName
+& $installed -I -m pip check
+& $installed -I tests/check_wheel.py -v
+```
+
+**Linux or macOS**
+
+```sh
+"$python" -m pip wheel --no-deps --wheel-dir dist .
+check=$(mktemp -d)
+"$python" -m venv "$check"
+"$check/bin/python" -I -m pip install --no-index dist/*.whl
+"$check/bin/python" -I -m pip check
+"$check/bin/python" -I tests/check_wheel.py -v
+```
+
+</details>
+
+### Optional browser checks
+
+Only the browser checks need Node.js. Use Node.js 24 (24.4.0 or later in that series). The tested setup uses Node.js 24.19.0, npm 12.1.0 and Playwright 1.62.1.
+
+Run the first two commands from the repository root to install the locked development dependencies and [matching Chromium build](https://playwright.dev/docs/browsers#install-browsers). Both steps may download files. The `--include=dev` flag installs Playwright even when `NODE_ENV=production`. On Linux, use `npx playwright install --with-deps chromium` for the second step if system libraries are missing.
+
+```sh
+npm ci --include=dev
+npx playwright install chromium
+npm run test:variants
+```
+
+Repeat just `npm run test:variants` to run the [variant check](tests/operator-variants.cjs) offline. It creates fictional CSVs, downloads two decisions and imports them into a temporary register.
+
+The variant check defaults to `py -3.12` on Windows and `python3.12` elsewhere. Set `CATALOGMATCH_PYTHON` to **one Python 3.12 executable path** without arguments to override it. For the pilot commands below, invoke that interpreter directly.
+
+| Existing virtual environment | Set before running the variant check |
+| --- | --- |
+| Windows PowerShell | `$env:CATALOGMATCH_PYTHON = (Resolve-Path .venv\Scripts\python.exe).Path` |
+| POSIX shell | `export CATALOGMATCH_PYTHON="$PWD/.venv/bin/python"` |
+
+Leave `NODE_PATH` and `CHROMIUM_EXECUTABLE` unset for the locked setup. For a separate tools installation, point `NODE_PATH` at its `node_modules` directory in a checkout without local dependencies. To check a different browser build, set `CHROMIUM_EXECUTABLE` to an existing Chrome or Chromium executable.
 
 ### Try the decision simulator
 
@@ -242,7 +321,7 @@ Compare both printed SHA-256 digests with the [published run](docs/m21-synthetic
 
 ### Verify the English form in Chromium
 
-Use the [local Chromium setup](#rehearse-the-synthetic-batch-in-chromium) and the three directories above. Give the read-only check its own **new** private directory. Keep it separate from the rehearsal below.
+Use the [browser setup](#optional-browser-checks) and the three directories above. Give the read-only check its own **new** private directory. Keep it separate from the rehearsal below.
 
 ```powershell
 py -3.12 -m monitor_pilot_form "path/to/new-pilot" "path/to/new-evidence" "path/to/new-run" "path/to/new-observation"
@@ -253,7 +332,7 @@ The [browser script](monitor-pilot-form.cjs) reads the selectors and rendered co
 
 ### Rehearse the synthetic batch in Chromium
 
-This optional [rehearsal](monitor_pilot_rehearsal.py) takes the pilot, evidence and shortlist directories plus a **new** output directory. It only accepts the frozen synthetic pilot. Both browser checks require Node.js and the `playwright` package with Chromium available locally. The recorded run used Node.js 24.19.0 and Playwright 1.62.1. For a separate tools installation, point `NODE_PATH` at its `node_modules` directory. Set `CHROMIUM_EXECUTABLE` to an existing Chromium executable to override Playwright's default browser.
+This optional [rehearsal](monitor_pilot_rehearsal.py) uses the same [browser setup](#optional-browser-checks). It takes the pilot, evidence and shortlist directories plus a **new** output directory. It only accepts the frozen synthetic pilot.
 
 ```powershell
 py -3.12 -m monitor_pilot_rehearsal "path/to/new-pilot" "path/to/new-evidence" "path/to/new-run" "path/to/new-rehearsal"

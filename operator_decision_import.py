@@ -1,28 +1,21 @@
 """Import an offline operator decision into a local SQLite register."""
 import argparse
-import re
 import sqlite3
 from pathlib import Path
 
 from catalogmatch.decision_json import parse_json, serialize_decision
+from catalogmatch.form import extract_packet_json
 from catalogmatch.review import validate
 from catalogmatch.workflow import WriteResult, record_decision
 
 __all__ = ["import_decision", "parse_json", "serialize_decision", "validate"]
 
 
-def require(condition, message):
-    if not condition:
-        raise ValueError(message)
-
-
-def import_decision(export, form, database):
+def import_decision(export: Path, form: Path, database: str | Path) -> str:
     """Import a download using the evidence embedded in a trusted local form."""
-    html = form.read_text(encoding="utf-8")
-    match = re.search(r'<script type="application/json" id="packet">(.*?)</script>', html, re.S)
-    require(match, "Missing operator packet")
+    packet_json = extract_packet_json(form.read_text(encoding="utf-8"))
     decision_bytes = export.read_bytes()
-    result = record_decision(parse_json(match[1]), decision_bytes, database)
+    result = record_decision(parse_json(packet_json), decision_bytes, database)
     return "Imported" if result is WriteResult.INSERTED else "Already imported"
 
 

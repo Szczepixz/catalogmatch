@@ -82,7 +82,7 @@ The fifth file, `suggestions.sha256`, records the pre-join digest. The packet ve
 
 ## Operator rehearsal
 
-The [driver](../monitor_pilot_rehearsal.py) verified the frozen inputs and key, repeated the shortlist and compared all five files with the sealed run. A separate count from the original IDs, suggestions and evidence confirmed the overall, three supplier and eleven scenario rows. The [browser worker](../monitor-pilot-browser.cjs) used offline Chromium and the unchanged [review form](../operator-review.template.html). Only the normal [CLI importer](../operator_decision_import.py) wrote to a fresh SQLite register.
+The [driver](../monitor_pilot_rehearsal.py) verified the frozen inputs and key, repeated the shortlist and compared all five files with the sealed run. A separate count from the original IDs, suggestions and evidence confirmed the overall, three supplier and eleven scenario rows. The [browser worker](../monitor-pilot-browser.cjs) used offline Chromium and the unchanged [review form](../catalogmatch/templates/operator-review.template.html). Only the normal [CLI importer](../operator_decision_import.py) wrote to a fresh SQLite register.
 
 | Export | Matched | Unresolved | Pending | Ordered offers |
 | --- | ---: | ---: | ---: | ---: |

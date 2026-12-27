@@ -8,7 +8,9 @@ const {pathToFileURL} = require('node:url');
 const {chromium} = require('playwright');
 
 function cli(module, ...args) {
-  const [python, ...flags] = process.platform === 'win32' ? ['py', '-3.12'] : ['python3.12'];
+  const configured = process.env.CATALOGMATCH_PYTHON;
+  const fallback = process.platform === 'win32' ? ['py', '-3.12'] : ['python3.12'];
+  const [python, ...flags] = configured ? [configured] : fallback;
   return execFileSync(python, [...flags, '-m', module, ...args], {encoding: 'utf8'}).trim();
 }
 

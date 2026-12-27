@@ -205,3 +205,15 @@ class OperatorContractTests(unittest.TestCase):
         self.form.write_text("<html></html>", encoding="utf-8")
         self.assert_import_rejected(LEGACY)
         self.assertFalse(self.database.exists())
+
+    def test_multiline_form_packet_uses_strict_json_before_register_creation(self):
+        packet = json.dumps(self.packet, indent=2)
+        template = '<script type="application/json" id="packet">{}</script>'
+        duplicate = '{"version": "ignored",' + packet[1:]
+        self.form.write_text(template.format(duplicate), encoding="utf-8")
+        self.assert_cli(self.submit(LEGACY), 1, stderr="Import failed: Duplicate JSON attribute\n")
+        self.assertFalse(self.database.exists())
+
+        self.form.write_text(template.format(packet), encoding="utf-8")
+        self.assert_cli(self.submit(LEGACY), stdout="Imported\n")
+        self.assertEqual(rows(self.database), [(PACKET, "20", LEGACY)])

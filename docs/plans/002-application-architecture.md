@@ -2,19 +2,19 @@
 
 | Revision | Date | Selected task | Status | Baseline |
 | --- | --- | --- | --- | --- |
-| 5 | 2026-12-27 | M2.3E byte inputs and ordered results | review | `360b919` |
+| 10 | 2026-12-28 | M2.3H verify the handoff | done | `b68117d` + accepted F and G |
 
 **Approved direction**
 
-Keep the offline commands working from a checkout. [M2.3E](#batch-preparation-and-export-verification) lets Python callers prepare a packet from the original CSV bytes, record decisions, resume and return ordered results without HTML. Keep the file importer for trusted local forms.
+Keep the offline commands working from a checkout. [M2.3E](#batch-preparation-and-export-verification) supports a complete workflow from CSV bytes without HTML. Keep the file importer for trusted local forms. [M2.3F](#browser-setup-verification) pins optional browser tools separately from Python. [M2.3G](#package-verification) ships the offline workflow and form in a private wheel.
 
 **Why this matters.** In M2.3A the median CLI import took 263.6 ms across 100 synthetic decisions. More importantly, a modified form could admit an invalid row and prevent a later export. Control the source of the packet and reuse the validator. See the [paired measurements](#decision-timings) for the cost of each path.
 
-[Evidence](#current-system) · [Findings](#findings-and-priorities) · [Design](#proposed-design) · [Reproduction](#reproduction-boundaries) · [Environment](#environment-proposal) · [Tasks](#migration-plan) · [Checks](#validation-matrix) · [Handoff](#handoff)
+[Evidence](#current-system) · [Findings](#findings-and-priorities) · [Design](#proposed-design) · [Reproduction](#reproduction-boundaries) · [Environment](#environment) · [Tasks](#migration-plan) · [Checks](#validation-matrix) · [Handoff](#handoff)
 
 ## Goal and scope
 
-[Stage 001](001-monitor-workflow.md#m22c-execution-revision-25) owns the evaluated monitor workflow and its historical results. This plan owns reuse, packaging and migration before an HTTP adapter. [M3](001-monitor-workflow.md#m3--decide-whether-to-enable-automatic-matching-blocked-for-release) stays blocked. The owner accepted M2.3A, the migration plan and option B, a modular monolith with a flat application package. The owner accepted B through D and authorized E. Further stages, installations and configuration changes still require approval.
+[Stage 001](001-monitor-workflow.md#m22c-execution-revision-25) owns the evaluated monitor workflow and its historical results. This plan owns reuse, packaging and migration before an HTTP adapter. [M3](001-monitor-workflow.md#m3--decide-whether-to-enable-automatic-matching-blocked-for-release) stays blocked. The owner accepted M2.3A, the migration plan and option B, a modular monolith with a flat application package. The owner accepted B through H, including packaging, local tool installation, the resource move, CI configuration and handoff verification. API design requires separate approval.
 
 Preserve the [approved batch contracts](001-monitor-workflow.md#m2-batch-contracts-revision-11), [monitor identity v1.1](../EVALUATION.md#monitor-identity-policy-v1), [review policy](../EVALUATION.md#review-by-evaluation-purpose) and [decisions](../DECISIONS.md) D01, D03, D05–D10, D13–D19. D11 is provisional, D12 deferred and O03 remains open until approval. No automatic decision, new retrieval rule, new quality study, final-test access, model execution, new data rights, paid use, API, database migration or deployment. One writer, one selected slice at a time. Follow the [workflow](../WORKFLOW.md) and [publication rules](../DOCUMENTATION.md).
 
@@ -59,7 +59,7 @@ Arrows show data and functions supplied to a consumer. The pilot also drives the
 | --- | --- |
 | [monitor_batch.py](../../monitor_batch.py) | Lines 19–85 define seven fields, strict CSV decoding and input digests. Lines 88–106 project, alias and assemble cases in explicit query order. Lines 109–147 open SQLite read-only, revalidate through the importer and project results. Lines 150–180 dispatch CLI, serialize and exclusively create outputs. |
 | [deterministic_baseline.py](../../deterministic_baseline.py), [title_identifier_baseline.py](../../title_identifier_baseline.py), [title_review_shortlist.py](../../title_review_shortlist.py) | The first supplies projection, NFC/case folding, transport removal and identifier handling. The second uses them to extract intact code sets and veto disagreements in comparable identifiers. The third collects the ordered unranked survivors, reasons and conflicts in one pass. Its list-only entry point also serves the demo. F2-D1 Jaccard ranking and the unique-result diagnostic are separate experiments. Neither decides a batch match. |
-| [operator_demo.py](../../operator_demo.py), [operator_review.py](../../operator_review.py), [template](../../operator-review.template.html) | The demo has its own synthetic version, A/B aliases and list-only cases. Python compares condition and response time, including a single title fallback, and generates all pair snapshots. The renderer reads a sibling file and escapes the script data. Inline CSS and JS support the selectors, seven-field variant table, citations, drafts, explicit save and download. Inspection does not select. |
+| [operator_demo.py](../../operator_demo.py), [operator_review.py](../../operator_review.py), [template](../../catalogmatch/templates/operator-review.template.html) | The demo has its own synthetic version, A/B aliases and list-only cases. Python compares condition and response time, including a single title fallback, and generates all pair snapshots. The renderer reads a sibling file and escapes the script data. Inline CSS and JS support the selectors, seven-field variant table, citations, drafts, explicit save and download. Inspection does not select. |
 | [operator_decision_import.py](../../operator_decision_import.py), [alaska_monitor.py](../../alaska_monitor.py) | Import reads HTML and JSON, validates, serializes and owns the write. It imports two JSON hooks from an archive loader and comparison from the renderer. Export imports the same parser and validator. The loader never needs to open an archive to run the application. |
 | [monitor_pilot.py](../../monitor_pilot.py), [monitor_pilot_freeze.py](../../monitor_pilot_freeze.py), [monitor_pilot_shortlist.py](../../monitor_pilot_shortlist.py) | Generate fictional inventory, CSVs and ledger. Replay the visible review and reconcile the key. Verify, capture lists using only CSV paths, seal, then diagnose and score. The scorer imports the application and shared inference functions. The product never imports the key or scorer. |
 | [monitor_pilot_rehearsal.py](../../monitor_pilot_rehearsal.py), [monitor-pilot-browser.cjs](../../monitor-pilot-browser.cjs) | Recheck the sealed run, use scripted answers to drive downloads, subprocess imports, restart and exports. The driver checks CLI messages, snapshots and rows independently. |
@@ -146,9 +146,10 @@ examples/synthetic-monitors/
 docs/
     data/
     plans/
-pyproject.toml                    # proposed
-package.json                      # proposed, browser checks only
-package-lock.json                 # proposed, generated
+pyproject.toml                    # product, build backend and development group
+MANIFEST.in                       # exclude checkout tests from the source distribution
+package.json                      # optional browser checks
+package-lock.json                 # generated by npm
 ruff.toml
 .github/workflows/ci.yml
 ```
@@ -157,7 +158,7 @@ ruff.toml
 flowchart TD
     CLI["Root CLI and compatibility functions"] --> W["catalogmatch.workflow"]
     CLI --> F["form + packaged template"]
-    F --> J["decision_json"]
+    CLI --> J["decision_json"]
     F --> R["review: compare and validate"]
     API["Future HTTP adapter"] -.-> W
     W --> X["csv_input"]
@@ -211,18 +212,18 @@ A recorded hash, a runtime-enforced check and a versioned public interface have 
 
 For current compatibility retain the README invocations, exact CLI status/messages tested by the rehearsal, module exports, template script marker, v1 payloads and shared SQLite files. Never copy a historical expected hash from the output under test. Stop on unexplained drift and keep both outputs private. A future intentional change to a bound source, format, rule, protocol or form gets a separate approved version or dated regression reference, with code revision, relative source inventory, newline policy, runtime, original inputs, outputs, rationale and cross-version checks. Do not edit prior seals to make a new run pass.
 
-## Environment proposal
+## Environment
 
 ### What is actually needed today
 
 | Scope | Dependencies and evidence |
 | --- | --- |
 | Python product | CPython 3.12 with standard library including csv, hashlib, json, sqlite3, Unicode handling, pathlib and argparse. No Python runtime package to install. Check `sqlite3.sqlite_version` on a different build. The current [UPSERT syntax](https://www.sqlite.org/lang_upsert.html) requires SQLite 3.24.0 or newer. A browser opens the standalone form. No Node or separate SQLite executable is required for an operator. |
-| Development and correctness tests | Standard-library unittest, temporary files, mock and subprocesses. [CI](../../.github/workflows/ci.yml) installs Ruff 0.17.0 separately. No pytest, format gate, type checker or coverage dependency. Git is useful for source provenance. Windows also has the optional PowerShell double test. |
+| Development and correctness tests | Standard-library unittest, temporary files, mock and subprocesses. [CI](../../.github/workflows/ci.yml) installs Ruff 0.17.0 from the dev group after source tests. No pytest, format gate, type checker or coverage dependency. Git is useful for source provenance. Windows also has the optional PowerShell double test. |
 | Browser regression | Node built-ins plus `playwright` only, no Playwright Test runner. The [1.62.1 manifest](https://raw.githubusercontent.com/microsoft/playwright/v1.62.1/packages/playwright/package.json) accepts Node >=20, but [mkdtempDisposableSync](https://nodejs.org/docs/latest-v24.x/api/fs.html#fsmkdtempdisposablesyncprefix-options) in the fixture needs **24.4.0** or newer. Use the tested 24.19.0 line for reproduction. Chromium needs its browser binary and on Linux possibly OS libraries. `CHROMIUM_EXECUTABLE` can select an existing Chrome for a separate check. |
 | Research only | Standard-library replay with approved private inputs. Some earlier extraction records name pypdf 6.9.2 and pdfplumber 0.11.9, with no tracked Python imports. [M1.1](001-monitor-workflow.md#m11-local-inventory-revision-6) live execution used Windows PowerShell, firewall controls, llama.cpp server and tokenizer, DLLs, model weights, CUDA and nvidia-smi. Keep all of this outside the product, ordinary CI and default development install. |
 
-There is no tracked Python project manifest, requirements file, environment lock, npm manifest or npm lock at the baseline. A clean checkout is sufficient for the demo and tests. The browser scripts presently need a separately discoverable installation. The existing CI job on Ubuntu uses Python 3.12, read-only contents permission, pinned actions, no persisted checkout credentials, push and pull request triggers, a ten-minute timeout, discovery and Ruff. It does not install or inspect the product wheel, test Windows, or run browsers.
+A clean checkout is sufficient for the demo and Python tests. The [browser setup](../../README.md#optional-browser-checks) uses a local npm installation. The Ubuntu workflow specifies Python 3.12, read-only contents permission, pinned actions, no persisted checkout credentials and ten-minute job timeouts. Pushes and pull requests run the source suite, lint and an isolated wheel check. Manual dispatch also runs the browser job.
 
 ### Tool choice
 
@@ -237,80 +238,13 @@ There is no tracked Python project manifest, requirements file, environment lock
 
 **Policy.** Keep CPython 3.12.x as the tested application range pending compatibility evidence. Use actual CPython 3.12.4 in a separate historical replay environment. A test patch of `platform.python_version` in the pilot fixtures exercises the manifest field on other patch releases. It cannot certify exact runtime reproduction. Log Python, SQLite, OS, pip/build backend, Node, npm, Playwright and browser versions where relevant. Exact tool pins below do not guarantee identical system libraries or byte-identical wheels.
 
-### Proposed configuration excerpts only
+### Python package and installation
 
-The following fragments and future commands are **unexecuted proposals**. Do not add them in M2.3A. The explicit distribution list prevents accidental installation of experimental modules alongside the product. Use [setuptools configuration](https://setuptools.pypa.io/en/latest/userguide/pyproject_config.html), [package data](https://setuptools.pypa.io/en/latest/userguide/datafiles.html) and [importlib.resources](https://docs.python.org/3.12/library/importlib.resources.html#importlib.resources.files). Keep the distribution private. Version `0.1.0` is illustrative and independent of packet v1.
+The [manifest](../../pyproject.toml) lists the product package and seven root modules explicitly. [Setuptools](https://setuptools.pypa.io/en/latest/userguide/pyproject_config.html) includes one [HTML resource](https://setuptools.pypa.io/en/latest/userguide/datafiles.html). The private version `0.1.0` is independent of packet v1. The [private classifier](https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#classifiers) guards against accidental PyPI publication. The wheel has no third-party runtime dependencies. Keep research tools, tests, credentials, data and Node outside the distribution.
 
-```toml
-[build-system]
-requires = ["setuptools==84.2.1"]
-build-backend = "setuptools.build_meta"
+Use the [README instructions](../../README.md#optional-python-installation) for development and wheel verification. The [dev group](https://pip.pypa.io/en/stable/user_guide/#dependency-groups) requires pip 25.1 or later. The tested build uses [pip 26.3.1](https://pypi.org/project/pip/26.3.1/) and isolated [setuptools 84.2.1](https://pypi.org/project/setuptools/84.2.1/). Use a new output directory and a separate environment for each install mode. Run [the wheel check](../../tests/check_wheel.py) with the installed interpreter and `-I`. An editable install can mask a missing resource. Inspect archive contents and metadata as well as running the CLI.
 
-[project]
-name = "catalogmatch"
-version = "0.1.0"
-requires-python = ">=3.12,<3.13"
-dependencies = []
-
-[dependency-groups]
-dev = ["ruff==0.17.0"]
-
-[tool.setuptools]
-packages = ["catalogmatch"]
-py-modules = [
-    "monitor_batch", "operator_decision_import", "operator_review", "operator_demo",
-    "deterministic_baseline", "title_identifier_baseline", "title_review_shortlist",
-]
-include-package-data = false
-
-[tool.setuptools.package-data]
-catalogmatch = ["templates/operator-review.template.html"]
-```
-
-Read the resource as UTF-8 via `files("catalogmatch").joinpath("templates", "operator-review.template.html").read_text(encoding="utf-8")`. Confirm actual form bytes because the working template may be CRLF. Inspect the built wheel and metadata, including accidental data files. Verify candidate [setuptools](https://pypi.org/project/setuptools/84.2.1/) and [pip](https://pypi.org/project/pip/26.3.1/) pins on clean builds before adoption. Keep the build isolated and version build inputs separately. The [pip group option](https://pip.pypa.io/en/stable/user_guide/#dependency-groups) needs pip >=25.1. The inspected base pip was 24.0.
-
-```json
-{
-  "name": "catalogmatch-browser-checks",
-  "private": true,
-  "engines": { "node": ">=24.4.0 <25" },
-  "scripts": { "test:variants": "node tests/operator-variants.cjs" },
-  "devDependencies": { "playwright": "1.62.1" }
-}
-```
-
-The upper bound is a proposed tested major, not an observed incompatibility. [engines is advisory by default](https://docs.npmjs.com/cli/v12/configuring-npm/package-json/#engines). Select the interpreter explicitly in CI. Generate `package-lock.json` using [`npm install --package-lock-only`](https://docs.npmjs.com/cli/v12/commands/npm-install/#package-lock-only) at adoption, inspect registry URLs and integrity entries, then test `npm ci` in a clean environment. A lock does not install [matching browsers](https://playwright.dev/docs/browsers#install-browsers). Keep the recorded Chrome override optional and avoid global resolution. Ignore only generated environments and outputs such as `.venv/`, `node_modules/`, `build/`, `dist/` and `*.egg-info/`. Keep both manifests and the npm lock visible.
-
-### Future setup and release checks
-
-The [existing walkthrough](../../README.md#run-locally) remains the zero-install path. After packaging, create a new development environment from the root. No activation or global installation is necessary.
-
-```powershell
-py -3.12 -m venv .venv
-$python = (Resolve-Path .venv\Scripts\python.exe).Path
-& $python -m pip install "pip==26.3.1"
-& $python -m pip install --only-binary=:all: --group dev
-& $python -m pip install -e .
-& $python -m unittest discover -s tests -v
-& $python -m ruff check .
-& $python -m pip wheel --no-deps --wheel-dir dist .
-$env:CATALOGMATCH_PYTHON = $python
-```
-
-```sh
-python3.12 -m venv .venv
-export CATALOGMATCH_PYTHON="$PWD/.venv/bin/python"
-"$CATALOGMATCH_PYTHON" -m pip install "pip==26.3.1"
-"$CATALOGMATCH_PYTHON" -m pip install --only-binary=:all: --group dev
-"$CATALOGMATCH_PYTHON" -m pip install -e .
-"$CATALOGMATCH_PYTHON" -m unittest discover -s tests -v
-"$CATALOGMATCH_PYTHON" -m ruff check .
-"$CATALOGMATCH_PYTHON" -m pip wheel --no-deps --wheel-dir dist .
-```
-
-Use a fresh output directory for each [wheel build](https://pip.pypa.io/en/stable/cli/pip_wheel/). In a second empty 3.12 environment install only the resulting wheel with `python -m pip install --no-index /absolute/path/to/the-built.whl`, run `python -m pip check`, then test outside the checkout with no injected paths. For a regular source install use `python -m pip install .` without the dev group. Setup may download tools. The application and ordinary tests must still run offline.
-
-After Node configuration, optionally run `npm ci`, `npx playwright install chromium` and `npm run test:variants`. On a suitable Linux CI runner use `npx playwright install --with-deps chromium` during setup. These installs are separate from offline test execution. Set `CATALOGMATCH_PYTHON` to an executable path so the fixture can pass it directly to `execFileSync`. Preserve the existing OS fallback when unset. Run the two pilot drivers with the same selected Python. Their use of `sys.executable` already propagates it.
+For the [optional browser checks](../../README.md#optional-browser-checks), set `CATALOGMATCH_PYTHON` to an executable path and run the pilot drivers with the intended interpreter. Keep browser installation separate from offline tests.
 
 **Later only.** At the API decision declare direct dependencies actually imported or run, such as FastAPI, Pydantic if used directly and an [ASGI server](https://fastapi.tiangolo.com/deployment/manually/#asgi-servers) such as Uvicorn. Choose versions and a reviewed lock then. Keep HTTP test tooling in dev. A future container should install the verified wheel and locked runtime in a clean stage, keep batch inputs and SQLite on writable persistent storage outside the image, and exclude browser tooling, research, model weights, private inputs and local artifacts. No container, deployment target or ORM decision is needed here.
 
@@ -332,10 +266,10 @@ Each row is a separately reviewable change. S denotes a narrow test or setup cha
 | [M2.3B](#m23b--pin-the-application-boundary) | S | done | A and approval | [Compatibility and rejection tests](#operator-contract-verification) |
 | [M2.3C](#m23c--extract-review-and-strict-json) | M | done | B and approval | [Pure review and independent strict JSON](#review-and-json-verification) |
 | [M2.3D](#m23d--reuse-the-register-without-html) | M | done | C and approval | [Direct decision workflow and SQLite adapter](#register-and-workflow-verification) |
-| [M2.3E](#m23e--prepare-and-read-a-batch-without-paths) | M | review | D and approval | [Byte preparation and shared result projection](#batch-preparation-and-export-verification) |
-| [M2.3F](#m23f--make-browser-checks-reproducible) | S | draft | B and configuration approval | Optional npm setup and interpreter selection |
-| [M2.3G](#m23g--package-and-test-the-product) | M | draft | E, F and packaging/CI approval | Shippable resource and tested wheel |
-| [M2.3H](#m23h--verify-the-handoff) | S | draft | G | Fresh-environment verification and readiness decision |
+| [M2.3E](#m23e--prepare-and-read-a-batch-without-paths) | M | done | D and approval | [Byte preparation and shared result projection](#batch-preparation-and-export-verification) |
+| [M2.3F](#m23f--make-browser-checks-reproducible) | S | done | B and configuration approval | [Optional npm setup and interpreter selection](#browser-setup-verification) |
+| [M2.3G](#m23g--package-and-test-the-product) | M | done | E, F and packaging/CI approval | [Packaged resource and tested wheel](#package-verification) |
+| [M2.3H](#m23h--verify-the-handoff) | S | done | G | [Fresh-environment verification and readiness decision](#handoff-verification) |
 
 ### M2.3B — Pin the application boundary
 
@@ -406,7 +340,7 @@ ruff check .
 | Core | Every implementation stage | Focused tests first, then all offline Python tests and Ruff with the existing selectors. Baseline 150, preserve all original cases and add meaningful ones. Review Git diff including untracked files, secrets, relative links and artifacts. Documentation-only revisions need proportionate checks. |
 | Example | Any product, CLI or installation change | [Demo](../../README.md#try-the-offline-demo), [synthetic simulator](../../README.md#try-the-decision-simulator) in the source checkout, [CSV walkthrough](../../README.md#review-a-csv-batch-offline). Verify 0001 and 0002 suggest R1, 0003 has none, 0002 can be unresolved. Retry, conflict, partial and final results, no overwrite and no output on invalid input. Keep hostile values as text. |
 | Pilot | Changes to preparation, matching, freeze or their imports, plus before Display or Transport | Follow [generate](../../README.md#generate-the-synthetic-monitor-pilot), [freeze and verify](../../README.md#verify-the-synthetic-pilot-key) and [capture/score](../../README.md#measure-the-synthetic-shortlist) with real 3.12.4. Use new private directories. Verify the external freeze digest, 4 inputs, 7 evidence files, 5 run files, 60/20/20 key, 20,000 pairs, [packet and four JSON hashes](../m21-synthetic-pilot.md#reproduction-and-integrity) and the pre-join seal. Expect 22/60, 38 empty misses, 72 empty and 28 singleton lists. Stop on any drift even if totals agree. |
-| Variant | Browser, renderer, decision or packaging changes | `node tests/operator-variants.cjs` using pinned tooling. Check overflow, conflicts, keyboard, narrow views, hostile strings, drafts, multiple selections, unresolved, downloads and real imports. Prefer Playwright Chromium, add a Chrome check at the final handoff. |
+| Variant | Browser, renderer, decision or packaging changes | `npm run test:variants` after [browser setup](../../README.md#optional-browser-checks). Check overflow, conflicts, keyboard, narrow views, hostile strings, drafts, multiple selections, unresolved, downloads and real imports. Prefer Playwright Chromium, add a Chrome check at the final handoff. |
 | Display | Template/resource, packet, comparison, explanations or browser environment changes | Run the [DOM verifier](../../README.md#verify-the-english-form-in-chromium) **before** rehearsal. Check [HTML and observation hashes](../m22-form-verification.md#reproduction-and-limits), no failures, 100 explanations split 12/18/8/34/28, 200 aliases per case, 136 ordered overflow rows, six refresh conflicts, no unrequested selections, identical suggestions. |
 | Transport | Write path, register, preparation/export, download or final distribution changes | [Rehearsal](../../README.md#rehearse-the-synthetic-batch-in-chromium) with a fresh register. Require complete 100, probes, identical retry, rejected replacement, restart at 50, partial 30/20/50, final 60/40/0 twice, [published export hashes](../m21-synthetic-pilot.md#rehearsal-artifacts) and rejection of changed input. Check actual row payloads and references. |
 | Timing | D and final candidate, or performance-sensitive changes | Use identical downloads and fresh independent registers. Time baseline CLI and direct path for 100 first writes on the same machine. Report preparation separately, p50/p95 by sorted positions 50/95, total, retry and conflict. Verify equal rows and exports first. Use a missing form and no HTML reader on the direct path. Investigate regressions without weakening checks or inventing a latency target. |
@@ -527,7 +461,7 @@ A separate instrumented direct replay spent 343.48 of 359.78 ms inside `store_de
 
 ### Batch preparation and export verification
 
-**M2.3E · 2026-12-27 · review.** The owner accepted D and authorized E only. Started on clean local `main` at `360b919`, one commit ahead of local `origin/main` at `9573d59`. All 40 focused and 185 offline tests passed before extraction, as did Ruff 0.17.0. Captured a synthetic packet, register and partial and final results using an isolated copy of that commit.
+**M2.3E · 2026-12-27 · done.** The owner accepted D and authorized E only. Started on clean local `main` at `360b919`, one commit ahead of local `origin/main` at `9573d59`. All 40 focused and 185 offline tests passed before extraction, as did Ruff 0.17.0. Captured a synthetic packet, register and partial and final results using an isolated copy of that commit.
 
 **Implementation.** [csv_input.py](../../catalogmatch/csv_input.py) validates each original byte sequence and returns the ordered records and its SHA-256 digest. Rejecting predecoded text prevents callers from accidentally supplying normalized input. [batch.py](../../catalogmatch/batch.py) uses the two digests in role order and shares the full catalog and alias map across cases. It projects validated decisions in offer order and selected IDs in catalog order. The result types describe existing v1 dictionaries.
 
@@ -557,15 +491,98 @@ The two Transport runs took 28.43 and 43.58 s for imports. Local timings varied 
 
 CLI preparation includes HTML generation. Direct writes start with decision bytes in memory. Including their file reads gave 0.479 s for writes and 0.652 s for the batch. E CLI was slower in 49 of 100 pairs, with a higher p95. Six extra alternating preparations per CLI gave medians of 287.71 ms for D and 293.07 ms for E. There is no consistent CLI speedup or latency guarantee.
 
-**Assessment.** E meets the local acceptance criteria and awaits owner review. AI-assisted review covered the diff, new files, README example, STATE, Markdown and local links. Keep the original inputs under caller control. SQLite still stores decisions only and the offline importer still requires a trusted form. No changes to matching, browser code, historical sources, schemas, configuration or dependencies. No Linux or hosted CI run, new quality study, model use, F1-S access or work on F.
+**Assessment.** E met the local acceptance criteria. The owner accepted the implementation at `b68117d`. AI-assisted review covered the diff, new files, README example, STATE, Markdown and local links. Keep the original inputs under caller control. SQLite still stores decisions only and the offline importer still requires a trusted form. No changes to matching, browser code, historical sources, schemas, configuration or dependencies. No Linux or hosted CI run, new quality study, model use, F1-S access or work on F.
+
+### Browser setup verification
+
+**M2.3F · 2026-12-27 · done.** Started at `b68117d` on local `main`, two commits ahead of the local tracking ref. Preserved the existing E acceptance edits in this plan and [STATE](../STATE.md). The owner authorized the npm configuration, browser launcher and local development tool installation and accepted the result.
+
+The private [manifest](../../package.json) pins Playwright 1.62.1 as the sole direct development dependency. Node 24.4.0 supplies the temporary directory API used by the fixture. The upper bound records the tested major and [npm treats engines as advisory by default](https://docs.npmjs.com/cli/v12/configuring-npm/package-json/#engines). Generated the [lock](../../package-lock.json) with npm 12.1.0 using `npm install --package-lock-only --ignore-scripts`. Verified public npm registry URLs and SHA-512 entries for Playwright, playwright-core 1.62.1 and optional macOS-only fsevents 2.3.2. The install audit reported zero known vulnerabilities. Only root `node_modules/` was added to [.gitignore](../../.gitignore).
+
+**Checks on Windows 11.** CPython 3.12.4, SQLite 3.45.3, Node 24.19.0 and npm 12.1.0. Used separate copies of the tracked files plus the two npm files, with spaces in the paths. The working checkout also passed Variant with the default browser cache.
+
+| Check | Result |
+| --- | --- |
+| Install | Before setup, Playwright resolution failed as expected. With `NODE_PATH` unset, `npm ci` preserved the lock. All three scripts resolved local Playwright 1.62.1. Its [matching browser](https://playwright.dev/docs/browsers#install-browsers) is Chromium 151.0.7922.34 (revision 1234). The earlier 153 run used an override. A separate empty cache reproduced the missing-browser diagnostic. |
+| Variant | [The fixture](../../tests/operator-variants.cjs) passed with the default Windows launcher and with `CATALOGMATCH_PYTHON` pointing to a virtual environment with spaces while `py` was absent from PATH. A missing executable and the string `py -3.12` both failed with `ENOENT`. In a second copy without local modules, confirmed resolution failed before setting `NODE_PATH`. The external package and `CHROMIUM_EXECUTABLE` override passed with Chrome 159.0.8154.113 before and after the launcher change. |
+| Core and Example | With Node and npm absent from PATH, 24 focused tests, all 192 offline tests and Ruff 0.17.0 passed. Checked the simulator and real demo and sample downloads, R1/R1/empty suggestions, retry, conflict, partial and final results, resume, exclusive creation and invalid inputs. |
+| Pilot and Display | Reproduced the 4 inputs, 7 evidence and 5 run files. Verified the freeze, [packet, four run hashes](../m21-synthetic-pilot.md#reproduction-and-integrity), suggestion seal, 60/20/20 key, 20,000 pairs, 22/60 hits, 38 empty misses and 72 empty / 28 singleton lists. The [HTML and observation hashes](../m22-form-verification.md#reproduction-and-limits) matched. All 100 explanations passed (12/18/8/34/28), with 200 aliases per case, 136 overflow rows, six refresh conflicts and no unexpected selections. |
+| Transport | Ran the second pilot driver as an extra check of local module resolution and the new browser build. Reached `complete 100` with six probes, retry, conflict, restart at 50 and changed-input rejection. Verified SQLite integrity, downloads, references and [export hashes](../m21-synthetic-pilot.md#rehearsal-artifacts) for the 30/20/50 checkpoint and both 60/40/0 final exports. |
+
+**Review correction.** In another clean copy with `NODE_ENV=production`, plain `npm ci` succeeded but omitted Playwright. The [README setup](../../README.md#optional-browser-checks) explicitly includes development dependencies. With [`npm ci --include=dev`](https://docs.npmjs.com/cli/v12/commands/npm-ci/#include) and the cached packages, the same environment resolved local Playwright 1.62.1 and passed Variant.
+
+**Limits.** AI-assisted review found no remaining blocker on Windows. The fixture passes the override as one executable to `execFileSync`, preserving spaces and the default platform commands. No changes to the pilot drivers, browser workers, product, Python dependencies or CI. WSL was not installed and Docker was unavailable. No Linux or hosted CI run. Repeat Install and Variant on Linux with spaces and an explicit interpreter before claiming cross-platform support.
+
+### Package verification
+
+**M2.3G · 2026-12-27 · done.** Started on local `main` at `b68117d` with the accepted F changes still in the working tree. The owner approved G, including the build backend, tooling, resource move and CI, and accepted the result. Before the move, 43 focused and all 192 source tests passed. Saved fresh demo and sample forms for comparison.
+
+**Implementation.** [form.py](../../catalogmatch/form.py) reads the [single template](../../catalogmatch/templates/operator-review.template.html) through [importlib.resources](https://docs.python.org/3.12/library/importlib.resources.html#importlib.resources.files) only when rendering. [operator_review.py](../../operator_review.py) retains its exports. [The file importer](../../operator_decision_import.py) extracts the JSON text, reads the decision and then strictly decodes the packet, preserving error order. A [regression test](../../tests/test_operator_contracts.py) checks multiline packets and rejects duplicate keys before SQLite creation. Updated the ten template links, with link-only edits to the historical documents. The [manifest](../../pyproject.toml) and [ignore rules](../../.gitignore) separate shipped files from local build products.
+
+**Windows 11 verification.** CPython 3.12.4, SQLite 3.45.3, pip 26.3.1 for builds, isolated setuptools 84.2.1 and Ruff 0.17.0. Used cached wheels from PyPI, fresh environments and paths with spaces. The first editable build failed because setuptools interpreted braces in the sandbox temporary path as variable names. Repeated with a process-local temporary directory without braces. No machine setting or build isolation change.
+
+| Check | Result |
+| --- | --- |
+| Core and Example | 44 focused and 193 offline tests passed after the move. Repeated discovery in the editable environment. Ruff passed. Verified demo, simulator, CSV walkthrough, R1/R1/empty suggestions, unresolved 0002, actual downloads, retry, conflict, partial and final export, restart, non-overwrite and invalid input. The original template bytes and both rendered forms were unchanged. |
+| Install | Tested editable, regular source and wheel installs separately. Verified actual import paths, absent research modules, identical demo and batch HTML and `pip check`. The [installed checks](../../tests/check_wheel.py) passed from outside the checkout for both regular installs. They rejected the editable package as a wheel. Also ran the [PowerShell walkthrough](../../README.md#optional-python-installation) on a fresh copy. The wheel environment contained only pip and CatalogMatch. |
+| Archive | Compared the working tree build against a separate source build. The ZIP hashes differed, but all 20 extracted entries matched byte for byte. Verified 15 Python files, the template and four metadata files, the Python range, private classifier and no runtime requirements. No tests, data, Node, research tools or dev group in the wheel. |
+| Variant, Pilot and Display | Node 24.19.0, npm 12.1.0, Playwright 1.62.1 and Chromium 151.0.7922.34. Variant passed with both editable and wheel interpreters, the latter away from the checkout. Verified 4/7/5 files, the freeze, [packet and run hashes](../m21-synthetic-pilot.md#reproduction-and-integrity), 20,000 pairs, 60/20/20 key, 22/60 hits, 38 empty misses and 72 empty / 28 singleton lists. The [HTML and observation hashes](../m22-form-verification.md#reproduction-and-limits) matched, with 100 explanations (12/18/8/34/28), 200 aliases per offer, 136 overflow rows, six refresh conflicts and no unexpected selections. |
+| Transport | Reached `complete 100`. Verified six probes, retry, conflict, restart at 50, SQLite integrity, downloads and references, changed-input rejection and [published export hashes](../m21-synthetic-pilot.md#rehearsal-artifacts) at 30/20/50 and twice at 60/40/0. Two fresh processes using the installed wheel replayed the same downloads directly from the CSVs and reproduced partial and final bytes without importing the form or CLI. |
+
+**CI and review.** The [workflow](../../.github/workflows/ci.yml) tests the source before setup, lints with the dev group and checks the wheel in a fresh environment outside the checkout. A separate manual Linux job covers both interpreter paths with spaces. Reviewed the [setup-node release](https://github.com/actions/setup-node/releases/tag/v7.2.0) and [pinned action inputs](https://github.com/actions/setup-node/blob/8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce/action.yml). The job requests npm 12.1.0 explicitly for installation because [Node 24.19.0 bundles npm 11.17.0](https://github.com/nodejs/node/blob/v24.19.0/deps/npm/package.json). The pinned npm install command, actionlint 1.7.12 and Bash syntax checks passed locally. No Linux or hosted Actions run. AI-assisted review found no blocking issue locally. The offline importer still requires trusted forms. Matching, protected inputs and the UI are unchanged.
+
+### Handoff verification
+
+**M2.3H · verified 2026-12-27 · accepted 2026-12-28 · done.** The owner accepted the handoff with Linux and hosted CI still unverified for this candidate. Independently reviewed the implementation, tests, installation instructions and workflow against the [matrix](#validation-matrix). This was AI-assisted software verification on synthetic inputs. No new quality evaluation, model execution or F1-S access.
+
+**Candidate.** Local `main` at `b68117d5a9876448d6d673098002e40c010db952` plus the working changes. H added [MANIFEST.in](../../MANIFEST.in) and updated the [README](../../README.md#optional-python-installation), this plan and [STATE](../STATE.md). Tested copies of the 116 public files, including untracked files and excluding deleted paths, Git metadata, existing builds, environments and private directories. For comparison across checkouts, SHA-256 of the 82 code and configuration files was `943c3f11b5904b1fd64ac6bc76742a9d6ba8e1c1bfb4d273274a6d57c8e16e43`. Sort the public paths ending in `.py`, `.cjs`, `.html`, `.toml` or `.yml` plus `MANIFEST.in`, `package.json` and `package-lock.json`. For each, hash its UTF-8 path with forward slashes, NUL, file bytes with CRLF replaced by LF, then NUL, in a single stream. The pilot has separate raw input seals.
+
+#### Review findings
+
+- **Required for transfer.** A copy restricted to already tracked working paths failed at `import catalogmatch.form`. Seven required files are untracked at review time. Include `catalogmatch/form.py`, `catalogmatch/templates/operator-review.template.html`, `pyproject.toml`, `MANIFEST.in`, `tests/check_wheel.py`, `package.json` and `package-lock.json` with the tracked edits and old template deletion in any future handoff. The index was left unchanged.
+- **Packaging defect fixed.** The original wheel was complete. The [setuptools default file selection](https://setuptools.pypa.io/en/latest/userguide/miscellaneous.html) also put 30 test modules into the source archive without their research modules or examples. Discovery there produced 39 errors and two failures. `prune tests` keeps those tests in the checkout. Built the source archive with `setuptools.build_meta.build_sdist` in a separate environment and rebuilt a wheel from it with isolated `pip wheel --no-deps`. The final archive contained exactly 25 files, including the 16 product files. All 20 wheel entries were byte-identical across the original build, corrected build and rebuild from source archive. ZIP hashes varied. Repeated installation, discovery and lint after the fix. All product and replay inputs were unchanged.
+- **Trust boundary confirmed.** A synthetic form with an invented part number and unchanged version admitted an invalid citation in file mode. Export using the originals rejected the stored row. Direct submission against the original packet rejected the citation before SQLite access, even with the invented offer in the payload. Keep file mode restricted to trusted local forms. The [UI whitespace issue](#separate-ui-follow-up) remains separate.
+
+#### Windows results
+
+Windows 11, CPython 3.12.4, SQLite 3.45.3, pip 26.3.1 for builds, setuptools 84.2.1, Ruff 0.17.0, Node 24.19.0, npm 12.1.0, Playwright 1.62.1. Used fresh environments with spaces in their paths, no Python path injection and no Node in the Python checks. Verified cached Python wheels against PyPI digests and npm packages against the lock. A shared Playwright cache install and a pip rebuild using the sandbox cache stalled and were stopped. Separate writable caches worked, including a fresh Chromium download with network access. The PowerShell doubles and Git Bash syntax checks required execution outside the sandbox.
+
+| Check | Observations |
+| --- | --- |
+| Core | 50 focused cases passed. All 193 passed from source without installed packages, with editable installation and in a separate LF copy on Windows. Ruff and all four PowerShell doubles passed. Reviewed the diff and untracked files, checked relative links and scanned changed files for credentials and machine paths. The moved template matches the original with LF normalization. Historical document changes were link-only. |
+| Install | Editable, regular, wheel and rebuilt wheel passed `pip check`. Checked all 15 module origins and the HTML resource from outside the checkout with `-I`. The [installed checks](../../tests/check_wheel.py) passed for regular installs. Wheel RECORD hashes, sizes, metadata, Python range, file list and dependency graph checked. Only pip and CatalogMatch in the runtime environments. No third-party runtime imports, cycles, research modules, tests or Node files in the wheel. |
+| Example and Variant | Simulator reproduced one error in two acceptances. Real demo and sample downloads, R1/R1/empty suggestions, unresolved 0002, retry, conflict, partial and final results, resume, exclusive creation and invalid-input rejection passed. `npm ci --include=dev` preserved the lock under `NODE_ENV=production`. Confirmed local resolution for all three scripts. Variant passed with the default and explicit interpreter, Chromium 151.0.7922.34 and Chrome 159.0.8154.113, including the external tools fallback and installed Python outside the checkout. |
+| Pilot and Display | Reproduced 4 inputs, 7 evidence files, 5 run files, the freeze, [packet and four JSON digests](../m21-synthetic-pilot.md#reproduction-and-integrity), pre-join seal and five LF verifier/driver digests. Checked 20,000 distinct pairs and the 60/20/20 key. Hits 22/60, 38 empty misses, 72 empty and 28 singleton lists. [Form and observation digests](../m22-form-verification.md#reproduction-and-limits) matched before rehearsal. Zero failures across 100 explanations (12/18/8/34/28), 200 aliases per case, 136 overflow rows, six refresh conflicts, no unexpected selections and identical suggestions. |
+| Transport | One full Chromium rehearsal reached `complete 100`. Six probes, identical retry, rejected replacement, restart at 50 and changed-input rejection passed. Verified SQLite integrity, canonical payloads, original IDs and references against downloads and the frozen key. [Published export digests](../m21-synthetic-pilot.md#rehearsal-artifacts) matched at 30/20/50 and twice at 60/40/0. Two fresh installed Python processes rebuilt the packet, compared the inspected pairs, resumed at 50 and reproduced the rows and export bytes with HTML access and subprocess creation blocked. |
+
+#### Final decision timings
+
+Repeated the [paired procedure](#decision-timings) using the C sources from `9573d59`, candidate CLI sources and the installed workflow. Rotated first writer per offer and reversed CLI order for the second series. Direct preparation used bytes in memory after one warm-up. CLI preparation includes process start and writing the form. Separate registers, same 100 downloads per series, matching rows after probes and at 50 and 100, matching partial and both final exports. First-write totals exclude preparation, probes and audits.
+
+| Series and path | Preparation ms | 100 first writes s | p50 ms | p95 ms | Retry ms | Conflict ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 · C CLI | 292.48 | 27.090 | 269.32 | 282.91 | 264.46 | 267.58 |
+| 1 · H CLI | 327.27 | 27.207 | 271.07 | 282.73 | 268.27 | 267.78 |
+| 1 · H direct | 88.93 | 0.404 | 3.96 | 4.51 | 1.54 | 0.99 |
+| 2 · C CLI | 290.80 | 26.774 | 267.21 | 274.53 | 257.85 | 263.40 |
+| 2 · H CLI | 328.18 | 27.000 | 268.94 | 278.00 | 268.81 | 264.97 |
+| 2 · H direct | 87.06 | 0.396 | 3.94 | 4.49 | 1.51 | 0.90 |
+
+**Cost of packaging.** Nine further rotating trials per path confirmed a one-time increase in median CLI preparation from 290.53 ms to 324.44 ms (installed 325.24 ms). Nine fresh processes measured medians of 27.48 ms for the first `importlib.resources` import and 9.21 ms for resource lookup and reading. This is consistent with the increase. Retain the packaged lookup. It runs only when rendering. CLI first-write totals rose by under 1% in both series. These local sequential timings do not predict HTTP latency, throughput or human review time.
+
+#### Linux and GitHub Actions
+
+**Unverified for this candidate.** The GitHub API reported two completed runs. The [latest Linux job](https://github.com/Szczepixz/catalogmatch/actions/runs/52117415915) passed source tests and lint on remote `main` at `9573d59`, before D–H. Zero runs for local HEAD, which itself predates the working changes. The new wheel and manual browser jobs have no hosted result. No WSL installation, Docker or Podman on this host. Verified the three action SHAs against release tags, ran actionlint 1.7.12 and checked all four shell blocks with Git Bash `-n`. These checks and the LF copy provide no Linux execution evidence.
+
+**Outstanding check.** Once the complete candidate is available on GitHub through a separately authorized publication, verify the [workflow](../../.github/workflows/ci.yml) at its exact SHA. A manual dispatch must show both Python and Chromium jobs succeeding, including the two Python launchers. Check editable installation on Linux separately. Record the SHA, run URL and outcomes before claiming cross-platform support. No commit, push or dispatch was performed.
 
 ## Handoff
 
 The main risk is treating the rendered packet as authoritative across a new trust boundary. Performance work must preserve strict validation. The second risk is breaking an earlier freeze while adjusting imports or checkout paths. The selected migration keeps historical code in place and verifies behavior separately from source provenance.
 
-**Approval points.** The architecture direction is accepted. Before F and G approve the npm files, Python packaging and CI changes, including supported versions and the build backend. Changes to v1 contracts, existing data, replacement rules, matching policy, identity, evaluation, deployment or significant production dependencies require separate scope. No such change is proposed for B–H.
+**Approval points.** The architecture direction, F setup and G packaging and CI changes are approved. Changes to v1 contracts, existing data, replacement rules, matching policy, identity, evaluation, deployment or significant production dependencies require separate scope. No such change is proposed for B–H.
 
-**Next action.** Review E. Before [M2.3F](#m23f--make-browser-checks-reproducible), obtain owner approval for the npm manifest and lock, ignore rules and browser fixture interpreter selection. Keep the file import trust limitation visible.
+**GO for API design only.** The [readiness checks](#readiness-for-fastapi) establish a reusable trusted-input workflow and a complete offline package on Windows. The [Linux evidence gap](#linux-and-github-actions) limits portability claims. Stage 002 is complete. Await separate owner approval before starting API design. D11 remains provisional and the broader O03 decision remains open. Future design must address input ownership, durability across restarts, concurrency, error mapping and dependency locking.
 
 **Revision 1.** Separated the completed monitor workflow from preparation for the first reusable application package.
 
@@ -576,3 +593,13 @@ The main risk is treating the rendered packet as authoritative across a new trus
 **Revision 4.** Recorded C acceptance, the shared decision workflow, register compatibility, export diagnostic fixes and paired timing runs.
 
 **Revision 5.** Recorded D acceptance, byte-based preparation, shared projection and restart verification in separate Python processes.
+
+**Revision 6.** Recorded owner acceptance of E. F through H remain drafts.
+
+**Revision 7.** Recorded F authorization, browser setup, Windows verification and the outstanding Linux check.
+
+**Revision 8.** Recorded F acceptance, the private wheel, installed checks and CI configuration. Hosted verification remains open.
+
+**Revision 9.** Recorded G acceptance, H verification, the source archive correction, measured costs and the design decision.
+
+**Revision 10.** Recorded owner acceptance of H and completion of Stage 002. Linux and hosted verification remain open.
