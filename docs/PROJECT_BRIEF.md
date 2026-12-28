@@ -44,10 +44,10 @@ Task-specific model tuning; domain/supplier shift evaluation; active learning; o
 ## Non-goals
 Autonomous purchasing, ERP integration, global product clustering, arbitrary PDF/Excel ingestion, web-scale scraping, general chat, multi-agent orchestration, GPU platform engineering, and a marketplace SaaS platform are outside the initial scope.
 
-## Architecture direction, not installed stack
+## Architecture direction
 Begin with a local Python experiment. Keep normalization, retrieval, scoring, policy and reporting separable. Prefer a modular monolith for the application.
 
-FastAPI/Pydantic, PostgreSQL, scikit-learn and Sentence Transformers are candidates, not an approved dependency manifest. pgvector, queues, Redis, MLflow and ANN indexes are deferred until useful. A simple review UI is sufficient; avoid learning an unrelated frontend stack unless required.
+[D11, D20 and D21](DECISIONS.md) select SQLite for local batches and optional FastAPI/Pydantic for in-process progress reads. The offline workflow uses the standard library. PostgreSQL, scikit-learn and Sentence Transformers remain candidates. Defer pgvector, queues, Redis, MLflow and ANN indexes until useful. A simple review UI is sufficient. Avoid learning an unrelated frontend stack unless required.
 
 ## Planning assumptions
 - CPU-first; no dedicated GPU required for the initial scope.

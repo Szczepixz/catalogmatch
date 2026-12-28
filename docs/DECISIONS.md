@@ -14,7 +14,7 @@ Updated: 2026-12-28. `Accepted` describes project direction. Installing dependen
 | D08 | Accepted | CPU-first, local experiment before modular application | No GPU purchase or distributed infrastructure assumed |
 | D09 | Accepted | Short planning -> implementation -> evidence-based review cycles | Different chats use repository files as the handoff; no hidden chat context |
 | D10 | Accepted | Current LLM experiment mandatory; deployment conditional | Model integration must have measured value; a negative result is publishable |
-| D11 | Provisional | FastAPI/Pydantic and PostgreSQL for the application | M2.4A accepts the FastAPI design. D20 selects SQLite locally. Reconsider PostgreSQL for multiple hosts, access isolation or measured write contention. |
+| D11 | Accepted | Use optional FastAPI and Pydantic v2 for the local HTTP boundary | Keep D20 SQLite and domain rules in the standard-library core. Reconsider PostgreSQL for multiple hosts, access isolation or measured write contention. No server or deployment approved. |
 | D12 | Deferred | Queues, Redis, MLflow, pgvector/ANN, fine-tuning, images | Add individually when evidence or acceptance criteria justify them |
 | D13 | Accepted | Version shared technical context; keep optional personal work in ignored `.local/` | Public instructions, plans and commands must remain usable in a fresh clone without local notes |
 | D14 | Accepted | Describe AI assistance honestly and evaluate accepted artifacts | No claim of unaided authorship or human verification based only on model review |
@@ -24,19 +24,20 @@ Updated: 2026-12-28. `Accepted` describes project direction. Installing dependen
 | D18 | Accepted | Use [review by evaluation purpose](EVALUATION.md#review-by-evaluation-purpose) | Development can proceed with reusable evidence and targeted AI-assisted checks. Final quality validation requires independent human reference review. |
 | D19 | Accepted | Continue with monitors against a supplied catalog of sellable variants. Use manufacturer sheets for corroboration and EPA records for certification metadata only. | The [Acer audit](plans/000-feasibility.md#acer-part-audit-and-f4-decision-revision-132) found every part but left seven cases unresolved. Reopen source selection only for a concrete blocker to evaluating a supplied catalog. |
 | D20 | Accepted | Use a separate SQLite store for local monitor batches with both original CSV byte sequences, a processing version and the existing decision schema | [M2.4B](plans/003-fastapi-review-api.md#m24b--recover-a-batch-from-sqlite) must recover without client files or a running process. Keep CLI registers independent. Revisit if the single-owner assumptions change. |
+| D21 | Accepted | Keep CPython 3.12, setuptools and offline venv/pip. Use an optional `api` extra, separate `api-test` group and one uv lock for API development | [O03 resolution](plans/003-fastapi-review-api.md#dependencies-and-packaging) isolates the HTTP stack from offline use. Preserve CPython 3.12.4 for historical replay. |
 
 ## Open decisions
 
 | ID | Question | Resolution stage |
 | --- | --- | --- |
 | O02 | How are source conflicts, identity aliases and independent reference annotations resolved for the diagnostic subset and frozen test? | Stage 001 M3 under D17 and D18. Preserve original judgments. |
-| O03 | Which Python runtime, environment/package tool and minimal dependencies? | Inspect environment; specify before first executable task |
 | O04 | Which LLM/provider/model revision and what authorized spend limit? | Before paid experiments; use current docs and user-provided authorization |
 | O05 | What acceptable error/coverage trade-off and review workload? | After initial errors are understood; freeze before final test |
 | O06 | Can an actual catalog operator review assumptions/examples? | Optional during feasibility; absence must remain explicit |
 | O07 | Which deployment target and operating budget? | Application stage, not a feasibility prerequisite |
 
 ## Revision notes
+- 2026-12-28 · Owner approved Stage 003 revision 4 for C1 only. D11 covers the HTTP boundary. D21 closes O03 for the local application, including isolated tools, a managed interpreter where needed, the private 0.2.0 wheel and installation checks. Later endpoints and CI changes remain separate.
 - 2026-12-28 · The owner accepted the M2.4A design and D20 for the local workflow. Authorization covers M2.4B only. O03 and the broader D11 stack remain open.
 - 2026-12-19: D19 closes exploratory source work. D16 remains the basis for reusing ALASKA development evidence. [Stage 001](plans/001-monitor-workflow.md) separates offline policy simulation from operator decisions. Identity rules, splits and release criteria are unchanged.
 - 2026-12-13: Owner approved D18. The Lenovo development comparison can proceed without a reviewer export. Historical evidence retains its original provenance. O02 remains open for detailed conflict resolution and final annotation design. No change to D15, D17, F1-S, operator decisions or paid-call authorization.

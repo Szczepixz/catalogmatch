@@ -2,13 +2,13 @@
 
 | Revision | Date | Selected task | Status | Baseline |
 | --- | --- | --- | --- | --- |
-| 3 | 2026-12-28 | M2.4B recover a batch from SQLite | done | `d7d06e3` |
+| 6 | 2026-12-28 | M2.4C1 read batch progress | done | `f21b4b4` |
 
-**Authorization.** The owner accepted [M2.3H](002-application-architecture.md#handoff-verification), the M2.4A design and the [M2.4B SQLite implementation](#sqlite-recovery-verification). HTTP implementation, new dependencies, configuration changes, infrastructure and deployment remain outside this authorization.
+**Authorization.** The owner accepted M2.4A, [M2.4B](#sqlite-recovery-verification) and all three revision 4 handoff items for C1 only. This covers the progress route, isolated tools and Python, dependency resolution and installation, lock, packaging, tests and documentation. No other endpoints, listener, CI changes or publication.
 
-**Accepted direction.** Keep the modular monolith. Give one local operator five operations on small monitor batches. Store both original CSVs in one immutable SQLite row alongside the existing decision table. Prove that a fresh Python process can resume a batch before adding FastAPI.
+**Accepted direction.** Keep the modular monolith and the five operations for one local operator. M2.4B demonstrated recovery from immutable CSVs and decisions in SQLite. C1 reads progress for an existing batch through one [in-process FastAPI route](../../catalogmatch/api.py).
 
-[Evidence](#current-evidence-and-assumptions) · [HTTP](#http-contract) · [Storage](#ownership-and-recovery) · [Dependencies](#dependencies-and-packaging) · [M2.4B](#m24b--recover-a-batch-from-sqlite) · [Verification](#sqlite-recovery-verification) · [Handoff](#handoff)
+[HTTP](#http-contract) · [Dependencies](#dependencies-and-packaging) · [C1](#m24c-implementation) · [Verification](#c1-verification) · [M2.4B](#sqlite-recovery-verification) · [GitHub Actions](#publication-and-ci) · [Handoff](#handoff)
 
 ## Goal and scope
 
@@ -21,7 +21,7 @@ An operator can submit a pair of CSVs, inspect any offer against the entire cata
 | Observed at the baseline | Consequence for the design |
 | --- | --- |
 | [CSV input](../../catalogmatch/csv_input.py) preserves cells and hashes the original bytes. [Batch assembly](../../catalogmatch/batch.py) binds the two hashes in role order and shares catalog objects across cases. | A BOM or newline change starts a new packet. A rule change can leave its ID untouched. Store the bytes and a separate processing version. |
-| [The workflow](../../catalogmatch/workflow.py) can prepare, decide, read and export without a form. [The register](../../catalogmatch/register.py) creates its table on write and opens an existing database read-only on resume. | The caller currently supplies both CSVs again. A new service needs durable inputs and an initialized, empty register before the first progress read. |
+| [The store](../../catalogmatch/batch_store.py) reopens a packet by ID. [The workflow](../../catalogmatch/workflow.py) revalidates stored decisions. [The register](../../catalogmatch/register.py) still creates its table on write. | HTTP reads can use the existing code with no schema changes. The CLI writer remains unsuitable for service writes until M2.4D. |
 | A [modified form](002-application-architecture.md#review-findings) admitted a citation to an invented value. Direct validation against the originals rejected it. [The strict decoder](../../catalogmatch/decision_json.py) checks duplicate keys before a dictionary can hide them. | Accept original files and raw decision bytes. Never reconstruct evidence from a client view, HTML or reserialized JSON. |
 | The [synthetic rehearsal](../m21-synthetic-pilot.md#rehearsal-artifacts) exercised 100 offers and 200 references. [Windows timings](002-application-architecture.md#final-decision-timings) put preparation near 87–89 ms and a median direct write near 4 ms with a prepared packet. | Rebuilding on each request can dominate a write. Start there for simple recovery. Measure end-to-end requests before adding a cache. These offline figures establish no HTTP latency target. |
 
@@ -29,7 +29,7 @@ An operator can submit a pair of CSVs, inspect any offer against the entire cata
 
 ## Decisions and constraints
 
-[D20](../DECISIONS.md) covers local persistence. D11 remains provisional and O03 remains open. The HTTP contract below is the accepted design for later work. D06 requires human review where evidence is insufficient. The stricter current M2 policy requires a decision for **every** offer.
+[D11, D20 and D21](../DECISIONS.md) cover the HTTP boundary, local persistence and the O03 toolchain decision. The HTTP contract below is the accepted target. Only progress is in C1. D06 requires human review where evidence is insufficient. The stricter current M2 policy requires a decision for **every** offer.
 
 ### HTTP contract
 
@@ -64,8 +64,8 @@ After commit the service owns both originals and the register. Keep the store pr
 ### Request handling and limits
 
 - **Access.** Exercise the adapter in process first. For a future local listener, bind only to loopback and require a locally configured bearer token on every operation before processing bodies. Refuse startup without a credential. [FastAPI's bearer helper](https://fastapi.tiangolo.com/reference/security/#fastapi.security.HTTPBearer) extracts credentials. The application must verify them. One token grants access to the whole store. Avoid browser cookies, permissive CORS and remote documentation assets. Shared or network use requires a new access design.
-- **Proposed HTTP limits.** Allow 64 KiB per CSV, 144 KiB for the complete multipart body, 100 offers, 200 references and 512 KiB per decision. This bounds the initial scan at 20,000 pairs and leaves room for the alias map and evidence. The [synthetic inputs](#execution-record) fit. Verify real boundary cases and decision sizes before accepting these limits. They leave the offline contract unchanged.
-- **Transport.** Reject unsupported media types and content encodings. Count actual bytes [at ASGI receive](https://www.starlette.io/middleware/#inspecting-or-modifying-the-request) before buffering or spooling beyond the total limit, even without `Content-Length`. For uploads use the [form multidict](https://www.starlette.io/requests/#request-files) with two files, zero text fields, bounded file reads and cleanup on failure. Check all occurrences. For decisions collect the bounded [request stream](https://www.starlette.io/requests/#body) exactly once. Keep multipart and JSON on separate routes.
+- **Limits.** Reuse the store limits of 64 KiB per CSV, 100 offers and 200 references. The initial scan covers at most 20,000 pairs. Proposed transport budgets are 144 KiB including multipart overhead and 512 KiB per decision. Verify boundaries and decision sizes before accepting them. Input limits alone do not ensure small [inspection responses](#design-checks). Keep offline limits unchanged.
+- **Transport.** Reject unsupported media types and content encodings. Count bytes [at ASGI receive](https://starlette.dev/middleware/#requestbodylimitmiddleware) before buffering beyond the limit, even without `Content-Length`. Apply the [upload checks](#remaining-m24c-scope) separately from the bounded, single [decision stream](https://starlette.dev/requests/#body).
 - **Execution.** Let async dependencies read the request. Use [synchronous endpoints](https://fastapi.tiangolo.com/async/#path-operation-functions) for blocking workflow calls. Open and close each SQLite connection inside its operation. Avoid sharing connections across threads or holding transactions during upload, packet preparation, validation or response delivery.
 
 ### Decision and result integrity
@@ -94,12 +94,34 @@ Use a small response such as `{"error":{"code":"invalid_csv","role":"offers","re
 
 ### Dependencies and packaging
 
-| Review point | Recommendation and trade-off |
-| --- | --- |
-| D11 | Use FastAPI for HTTP and [Pydantic response models](https://fastapi.tiangolo.com/tutorial/response-model/) for explicit views. Keep SQLite for this single-owner workload. PostgreSQL would introduce a service, driver, migrations and a second persistence path without evidence of need. Reconsider for multiple hosts, access isolation or measured write contention. Keep D12 deferred. |
-| O03 | Retain CPython 3.12, standard-library core, [venv, pip and setuptools](002-application-architecture.md#python-package-and-installation). Keep 3.12.4 for exact historical replay. Propose a [project extra](https://packaging.python.org/en/latest/specifications/pyproject-toml/#optional-dependencies) named `api` with FastAPI, Pydantic when imported, [python-multipart](https://fastapi.tiangolo.com/tutorial/request-files/) and minimal [Uvicorn](https://uvicorn.dev/installation/) for local serving. Declare other directly imported packages explicitly. Isolate [HTTPX for TestClient](https://fastapi.tiangolo.com/tutorial/testing/) in API test tooling. Keep HTTP imports out of the offline import graph and HTTP tests outside standard discovery. |
-| Locking | When API dependencies are authorized, prefer one reviewed [uv.lock](https://docs.astral.sh/uv/concepts/projects/layout/#the-lockfile) over parallel platform-specific pin lists. This adds a tool for API development. Pin its version, review the resolved graph and test [locked sync](https://docs.astral.sh/uv/concepts/projects/sync/) in fresh Windows and Linux environments with the API extra alone and with test tools. Keep existing offline pip commands. No framework versions, tool install or lock approved yet. |
-| Wheel | [The wheel check](../../tests/check_wheel.py) asserts an exact file list and no `Requires-Dist` metadata. Even optional dependencies produce conditional entries. At the extra approval point require exactly the approved conditional entries, zero unconditional dependencies, a clean base install with no HTTP packages, and a separate locked API install. Preserve the isolated CLI and register checks. |
+**D11 accepted.** Decide the HTTP adapter separately from storage. FastAPI provides [validated response schemas](https://fastapi.tiangolo.com/tutorial/response-model/) and OpenAPI for the review client. Restrict Pydantic v2 to the boundary. Keep D20 and the existing SQLite transactions. PostgreSQL would add a service, driver and migration work without a multi-host, isolation or measured contention requirement. Reopen storage on that evidence. No ORM or D12 infrastructure.
+
+**D21 closes O03.** Retain [`>=3.12,<3.13` and setuptools 84.2.1](../../pyproject.toml), the [offline venv/pip path](../../README.md#optional-python-installation) with pip 26.3.1 and the Ruff-only `dev` group (0.17.0). Preserve CPython 3.12.4 for historical replay. Target [3.12.16](https://www.python.org/downloads/release/python-31216/) for API checks. Upstream now ships source-only security fixes.
+
+[uv's interpreter catalog](https://github.com/astral-sh/uv/blob/0.14.0/crates/uv-python-managed/download-metadata.json) lists [Astral builds](https://docs.astral.sh/uv/concepts/python-versions/#managed-python-distributions) for Windows x64 and Linux x86-64. Prefer an existing patched interpreter. For the approved managed copy, avoid changing launcher discovery with [`--no-bin` and on Windows `--no-registry`](https://docs.astral.sh/uv/reference/cli/#uv-python-install--no-registry). Verify `py -3.12` still resolves as before. Record interpreter origin, patch and SQLite version.
+
+**Versions checked 2026-12-28.** Use narrow [FastAPI release bounds](https://fastapi.tiangolo.com/deployment/versions/) in metadata and exact resolutions in the lock. See [C1 verification](#c1-verification) for the actual installations.
+
+| Placement | Requirement or candidate | Why |
+| --- | --- | --- |
+| [`api` extra](https://packaging.python.org/en/latest/specifications/pyproject-toml/#optional-dependencies) | [`fastapi>=0.169.1,<0.170`](https://pypi.org/pypi/fastapi/0.169.1/json), [`pydantic>=2.14.4,<2.15`](https://pypi.org/pypi/pydantic/2.14.4/json) | Direct imports only. Bare FastAPI already requires Starlette, Pydantic and `opentelemetry-api` among others. Avoid `[standard]`, both HTTP clients, CLI bundles and server extras in runtime. No telemetry SDK or exporter. |
+| [`api-test` group](https://packaging.python.org/en/latest/specifications/dependency-groups/) | [`httpx2==2.18.3`](https://pypi.org/project/httpx2/2.18.3/) | The [FastAPI tutorial](https://fastapi.tiangolo.com/tutorial/testing/) still suggests `httpx`. Its [TestClient re-export](https://github.com/fastapi/fastapi/blob/0.169.1/fastapi/testclient.py) uses [Starlette](https://starlette.dev/testclient/), whose [1.11.2 implementation](https://github.com/Kludex/starlette/blob/1.11.2/starlette/testclient.py) prefers `httpx2` and deprecates the fallback. Use `unittest`. Keep test tooling out of wheel dependencies. |
+| Lock only | [Starlette 1.11.2](https://pypi.org/project/starlette/1.11.2/) and [pydantic-core 2.50.5](https://pypi.org/project/pydantic-core/2.50.5/) | Let FastAPI select Starlette. Check the actual TestClient backend after resolution. Pydantic pins its native core. PyPI lists CPython 3.12 wheels for both targets. Reassess direct requirements if importing another package. |
+| Deferred | [python-multipart 0.0.37](https://pypi.org/project/python-multipart/0.0.37/) for [upload](https://fastapi.tiangolo.com/tutorial/request-files/), minimal [Uvicorn](https://uvicorn.dev/installation/) for a future listener | Neither is needed to read a batch in process. Recheck releases at those boundaries. |
+
+#### Lock and environments
+
+Use [uv 0.14.0](https://pypi.org/project/uv/0.14.0/) as a separately pinned development tool. One reviewed [lockfile](../../uv.lock) [covers the project and extras](https://docs.astral.sh/uv/concepts/projects/layout/#the-lockfile) together with [groups](https://docs.astral.sh/uv/concepts/projects/dependencies/#default-groups). This costs one bootstrap tool. [`pip lock`](https://pip.pypa.io/en/stable/cli/pip_lock/) is still experimental and guarantees only the current platform and Python. Direct pins alone leave transitives open. Avoid parallel lock owners. Keep the Node lock independent.
+
+1. Isolate uv and point [`UV_PROJECT_ENVIRONMENT`](https://docs.astral.sh/uv/concepts/projects/config/#project-environment-path) at a dedicated, fresh absolute path outside the checkout per profile. Default exact sync can remove packages from the existing `.venv`. Use `--python <interpreter> --no-python-downloads` for lock and sync.
+2. Generate once with `uv lock`. Review sources, markers, hashes, native wheels, advisories and unexpected packages before sync. Use [`uv lock --check` and `uv sync --locked`](https://docs.astral.sh/uv/concepts/projects/sync/) for consumers. These checks detect stale metadata. Upgrades require a deliberate lock update, diff review and tests on both platforms.
+3. Use `--no-default-groups --extra api` for runtime, add `--group api-test` for tests. Run each environment's interpreter directly to avoid implicit resync. The lock does not govern plain pip installs, the isolated build backend, Python or SQLite.
+
+#### Distribution
+
+The private `0.2.0` wheel adds the first optional API to `0.1.0`. Keep `/v1`, `monitor-review-1`, packet and decision formats unchanged. Leave `dependencies = []` and `catalogmatch/__init__.py` untouched. A single `catalogmatch/api.py` fits the explicit package list. Keep the template and all seven root modules. Keep tests under [the existing sdist exclusion](../../MANIFEST.in).
+
+The [wheel check](../../tests/check_wheel.py) now performs an exact [metadata](https://packaging.python.org/en/latest/specifications/core-metadata/#provides-extra-multiple-use) check for `Provides-Extra: api` and the two approved `Requires-Dist` entries conditional on `extra == "api"`. Fail on missing, unconditional, additional or test requirements. The exact product list grew from 17 to 18 entries. Verify the base installation remains usable with no third-party runtime packages.
 
 ## Tasks
 
@@ -107,8 +129,48 @@ Use a small response such as `{"error":{"code":"invalid_csv","role":"offers","re
 | --- | --- | --- | --- |
 | M2.4A | done | This design, constraints and next task | Accepted M2.3H and authorization to design |
 | M2.4B | done | Persist and recover the original pair locally | Accepted M2.4A, SQLite and B scope |
-| M2.4C | draft | In-process FastAPI upload, progress and case inspection with bounded inputs | B, HTTP contract, dependency, lock and packaging approval |
+| M2.4C1 | done | In-process progress for an existing batch | B and accepted revision 4 handoff |
+| M2.4C2–C3 | draft | Inspection, then bounded upload | C1 and separate approval |
 | M2.4D | draft | Submit decisions and export through HTTP with offline parity | C and approval of the existing-store write path |
+
+### M2.4C implementation
+
+**First increment (C1).** Given a previously initialized store, packet ID and operator token, a caller can recover ordered progress through `GET /v1/batches/{packet}` in a fresh process. This tests a real review operation, the security boundary, validated projection and optional installation without admitting untrusted files. It requires a batch already stored by Python. The five-operation [target contract](#http-contract) stands. C1 alone cannot start or complete a review.
+
+**Change boundary.** The adapter, optional dependencies and tests leave the core, CLI, register, schema, form, matching and evaluation unchanged. Keep CI changes separate.
+
+1. Expose `create_app(database, token)`. Require a fixed local path and nonempty high-entropy ASCII bearer secret from the caller. No default, per-request path, schema initialization, import-time I/O or global connection. Disable debug, slash redirects and [public schema and docs routes](https://fastapi.tiangolo.com/tutorial/metadata/#openapi-url). No listener, CORS, cookies or health endpoint.
+2. Use [HTTPBearer](https://fastapi.tiangolo.com/reference/security/#fastapi.security.HTTPBearer) and verify the sole credential with [`secrets.compare_digest`](https://docs.python.org/3.12/library/secrets.html#secrets.compare_digest) on bytes. Reject missing, malformed, repeated or wrong credentials before reading a body, validating the packet or touching storage. Return [`401` with `WWW-Authenticate: Bearer`](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.2). Accept only the full packet syntax. Reject a nonempty GET body as `400 invalid_parameters` on the first nonempty chunk without accumulating it.
+3. Use a [synchronous route](https://fastapi.tiangolo.com/async/#path-operation-functions) for `load_batch(database, packet)` → `read_decisions(rebuilt, database)` → `project_results(rebuilt, decisions)`. Existing reads open independent read-only connections. One immutable packet and one decision snapshot suffice. `build_results` rejects empty progress. Use the verified packet version as `packet` and `batch_store.PROCESSING_VERSION` as `processing_version`.
+4. Enumerate `results` from 1. Construct [strict output models](https://docs.pydantic.dev/latest/concepts/strict_mode/) for the progress envelope and its rows, with string IDs and the three allowed statuses. Expose only [the specified fields](#http-contract). No reasons, references, internal cases or raw CSVs. A response validation failure is a server error.
+
+**Error handling.** Use `Cache-Control: no-store` on every response. Return [the error envelope](#errors-and-contention) for failures, including routing errors. Use [status handlers](https://starlette.dev/exceptions/) for `404 not_found` and `405 method_not_allowed` (preserve [`Allow`](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.6)). Map [request validation](https://fastapi.tiangolo.com/tutorial/handling-errors/#override-request-validation-exceptions) to `400 invalid_parameters`. Return fixed codes without exception text. Log only status, code and route template. Unhandled exceptions can propagate after a 500 response. Review server logging separately before any listener.
+
+| Observed condition | Required response |
+| --- | --- |
+| `BatchNotFound` in a healthy store | `404 not_found` |
+| `IncompatibleBatch` | `409 incompatible_batch` |
+| `InvalidStoredBatch`, `InvalidStoredDecision`, `InvalidBatchStore`, SQLite corruption or invalid database | `500 invalid_stored_data`. Never expose a partial list. |
+| SQLite [primary code](https://www.sqlite.org/rescode.html) `SQLITE_BUSY` after the [existing bounded wait](https://docs.python.org/3.12/library/sqlite3.html#sqlite3.connect) | `503 store_busy`. Use `sqlite_errorcode` including extended busy codes. No adapter retry. |
+| Missing file or other database error, unexpected application failure | `500 store_failure` for storage, `500 internal_error` otherwise. No broad `ValueError` to 400 mapping. |
+
+#### Acceptance and validation for C1
+
+Use synthetic data, temporary stores and no network during tests. Keep [check_api.py](../../tests/check_api.py) outside `test*.py` discovery. Run explicitly with `python -m unittest tests.check_api -v` in the test profile. Missing API dependencies must fail that command.
+
+| Check | Evidence required |
+| --- | --- |
+| In-process integration | Use [`TestClient`](https://starlette.dev/testclient/) as a context manager, redirects off, normal exception propagation. Seed through `initialize_store` and `store_batch` with [fixed LF fixtures](../../tests/test_operator_contracts.py). Assert exact JSON for `PACKET`, positions 1 and 2, IDs `20` and `003`, both pending. Seed `CURRENT` then `LEGACY` through the existing workflow in the temporary store. Expect pending/match then unresolved/match. Reopen in a child with the same store and no CSVs. Assert reads leave both tables unchanged. |
+| Boundary | Verify missing configuration, wrong/duplicate auth even with malformed packet or absent store, bad path values, nonempty body, unknown packet, 404/405, no redirects and no public docs. Use a small [ASGI receive probe](https://asgi.readthedocs.io/en/latest/specs/www.html#request-receive-event) to prove no unauthorized body read. Check the in-memory `app.openapi()` path, security, [responses](https://fastapi.tiangolo.com/advanced/additional-responses/) and schema against actual JSON. Explicitly document a `4XX` envelope to suppress the [automatic 422](https://github.com/fastapi/fastapi/blob/0.169.1/fastapi/openapi/utils.py) on this route. |
+| Failure recovery | Reuse [store failure cases](../../tests/test_batch_store.py), including a CLI register, missing schema, changed BLOB, bad decision, version mismatch and a real exclusive lock followed by successful retry. No file creation or repair. Check safe errors, headers and captured logs with unique private sentinels. Set `raise_server_exceptions=False` only to inspect the unexpected 500 response. |
+| Offline regression | Run [standard discovery, Ruff and isolated wheel checks](../../README.md#run-locally) with the API absent. Inspect wheel and sdist contents. Preserve the clean base `--no-index` install, `pip check`, CLI, template and recovery tests outside the checkout with `-I`. Verify no HTTP packages are installed or imported by the base workflow. |
+| Locked API on Windows and Linux | Use fresh runtime and test profiles. For installed checks [add `--no-install-project`](https://docs.astral.sh/uv/reference/cli/#uv-sync--no-install-project) to locked sync. Install the same wheel with `--no-index --find-links <wheel-dir> "catalogmatch[api]==0.2.0"` via [pip targeting the environment](https://pip.pypa.io/en/stable/topics/python-option/). Check dependencies and actual import paths. Outside the tree use `-I` to create the app and inspect its schema without test tools, then run an installed GET smoke test with the test group. Record the OS, versions, lock, checks and any platform gap. |
+
+#### Remaining M2.4C scope
+
+- **C2 — inspection.** Resolve one-based position against `query_order`, preserve string IDs and all seven evidence names, return one case, explicit catalog order, full alias map, shortlist context and [comparisons](../../catalogmatch/review.py) for every reference. Verify empty and overflow suggestions, punctuation, leading zeros and all aliases. Measure the [large comparison case](#design-checks) before exposing it. Get approval before changing fields, limits or deduplicating the wire format.
+- **C3 — upload.** Authenticate before parsing. [FastAPI 0.169.1](https://github.com/fastapi/fastapi/blob/0.169.1/fastapi/routing.py) reads declared form bodies before solving dependencies. Use direct request access after auth and document multipart explicitly. Use [`request.form(max_files=2, max_fields=0)`](https://starlette.dev/requests/#request-files) as a context manager. Check all occurrences, names and file types. `max_part_size` applies only to text fields. Read up to `MAX_CSV_BYTES + 1` per file, close both and pass original bytes to `store_batch` once. Preserve `201/200` and relative `Location`. Map `BatchLimitExceeded` to 413. Isolate input validation errors from storage corruption without parsing messages.
+- **Upload tests.** Verify total size including framing on actual ASGI chunks, absent or understated length, byte and row boundaries, disconnect, malformed and extra parts, cleanup and retry. The [built-in limiter](https://github.com/Kludex/starlette/blob/1.11.2/starlette/middleware/body_limit.py) can send plain-text 413 on declared length. Verify auth precedence, JSON errors and headers before relying on it. Use a small receive wrapper if necessary. TestClient alone does not establish chunk boundaries. No files or rows from a rejected upload.
 
 ### M2.4B — Recover a batch from SQLite
 
@@ -157,7 +219,37 @@ Use a small response such as `{"error":{"code":"invalid_csv","role":"offers","re
 | Synthetic regression | Variant passed. Generation, freeze, verification, packet ID and [four run digests](../m21-synthetic-pilot.md#reproduction-and-integrity) matched. [Display](../m22-form-verification.md#reproduction-and-limits) matched both hashes with zero failures across 100 offers. Transport reached `complete 100`, including restart at 50, retry, conflict, changed-input rejection and [partial and final export hashes](../m21-synthetic-pilot.md#rehearsal-artifacts). |
 | Installed recovery | Stored the 100 × 200 pilot pair once. Two isolated wheel processes each loaded the packet from SQLite and submitted 50 original browser downloads in rehearsal order. Both passed integrity, retry and conflict checks. Canonical rows matched the CLI at both checkpoints. Export bytes matched at 30 matches, 20 unresolved and 50 pending, then at 60 matches, 40 unresolved and none pending. |
 
-**Environment limits.** The sandbox could not resolve PyPI for the pinned build backend and could not locate the installed Chromium. The isolated wheel build and browser checks passed on retry with approved access. No Linux or hosted CI run for B. These are synthetic software checks. No independent quality review, F1-S access, HTTP implementation or new runtime dependency.
+**Environment limits.** The sandbox could not resolve PyPI for the pinned build backend and could not locate the installed Chromium. The isolated wheel build and browser checks passed on retry with approved access. Hosted checks were pending at B acceptance. These are synthetic software checks. No independent quality review, F1-S access, HTTP implementation or new runtime dependency.
+
+### Publication and CI
+
+**2026-12-28 13:01 UTC.** GitHub's `refs/heads/main` matched the clean local baseline [`f21b4b4a301dd5dd93a1734bcbd97a7dfb9791c3`](https://github.com/Szczepixz/catalogmatch/commit/f21b4b4a301dd5dd93a1734bcbd97a7dfb9791c3). Checked runs by full SHA, job steps and manual run history against [ci.yml](../../.github/workflows/ci.yml).
+
+- [Push run 52298465243](https://github.com/Szczepixz/catalogmatch/actions/runs/52298465243) succeeded. The Python 3.12 Linux job passed offline tests, Ruff and the isolated wheel build/install checks.
+- Chromium was **skipped** on push by design. No `workflow_dispatch` run was listed for this SHA. The [previous successful dispatch](https://github.com/Szczepixz/catalogmatch/actions/runs/52190884968) covers `a38cdae`. Hosted Chromium for B remains unverified. No workflow was triggered during review.
+
+### Design checks
+
+**M2.4C planning · 2026-12-28.** Reviewed the code, tests, package metadata, CI, official docs, release sources and PyPI metadata. On Windows the launcher exposed CPython 3.12.4 with SQLite 3.45.3. The existing `.venv` has pip 26.3.1 and Ruff 0.17.0, with no FastAPI stack. No uv on PATH or Python lock in the checkout. The first sandboxed GitHub query failed DNS resolution. Read-only verification succeeded on retry.
+
+- `py -3.12 -B -m unittest tests.test_batch_store tests.test_batch tests.test_workflow tests.test_review tests.test_operator_contracts` passed all 41 tests. A temporary store using `PACKET`, `CURRENT` then `LEGACY` reproduced the three expected progress states in CSV order through the existing functions.
+- A synthetic offer with 60 KiB of `x` in `condition` and 200 references with only `description=example` passed storage and recovery (61,531 and 3,574 CSV bytes). Repeating the offer attribute in [`comparison`](../../catalogmatch/review.py) for each alias produced **12,327,493 bytes** for the comparison map alone in compact UTF-8 JSON. This is one valid input. Actual HTTP size and worst-case cost remain unmeasured.
+- Only this plan and [STATE](../STATE.md) changed. Reviewed the diff, whitespace, tables, tracked relative paths and local heading targets. No dependency resolution, installation, lock generation, build, API, local browser or Linux tests in this review. No configuration changes or Git publication.
+
+### C1 verification
+
+**2026-12-28 · Windows x64.** Started at `f21b4b4` with the revision 4 plan and STATE edits present. Added [api.py](../../catalogmatch/api.py), [check_api.py](../../tests/check_api.py) and [uv.lock](../../uv.lock). Updated [project metadata](../../pyproject.toml), [wheel checks](../../tests/check_wheel.py), [README](../../README.md#optional-progress-api), [decisions](../DECISIONS.md), [brief](../PROJECT_BRIEF.md#architecture-direction), this plan and [STATE](../STATE.md). The brief still listed the approved framework as a candidate.
+
+| Check | Result |
+| --- | --- |
+| Environment | Isolated uv 0.14.0, managed CPython 3.12.16 (Astral build 20261215) and SQLite 3.55.0. No launcher registration. `py -3.12` still resolves to 3.12.4. Separate editable, runtime-only, test and base wheel environments. |
+| Resolution before implementation | `uv lock --check` passed. Inspected `uv tree --locked --all-groups` after `tree` rejected `--extra`. Verified PyPI origins, SHA-256 metadata, markers and wheel availability. Experimental `uv audit --locked` reported no known vulnerabilities or adverse statuses in 17 external packages. Locked sync and dependency checks passed for 11 runtime packages and four additional test packages. FastAPI 0.169.1, Pydantic 2.14.4, Starlette 1.11.2 and TestClient using httpx2 2.18.3. |
+| API | All 13 tests passed with the editable installation and again outside the checkout with only the tests and installed wheel. Covered ordered snapshots, fresh interpreter, unchanged database bytes, auth before ASGI receive, body rejection, private error/log sentinels, OpenAPI, real locks, corruption and invalid projected output. The README example returned three pending offers. |
+| Offline | All 204 standard-library tests passed on CPython 3.12.4. Ruff 0.17.0 passed. No changes to the historical interpreter or offline dependency set. |
+| Distributions | Built sdist and wheel offline from a clean copy of the working files. The first sandbox temporary directory disappeared between commands. Rebuilt and verified in one run. All 18 product files matched the working tree byte for byte in the wheel. The sdist contained only those files, build metadata, manifest and README. Clean `--no-index` base install passed `pip check` and all three `-I` wheel tests without HTTP packages. |
+| Installed API | Installed that same wheel with `[api]` and `--no-index` over the two locked dependency sets. Both passed `pip check` and isolated import and schema checks. Confirmed no HTTP test client in runtime. The test environment also served the sample GET under `-I`. |
+
+**Gap.** Neither WSL nor a Docker executable was available. Two offline `uv sync --locked --dry-run` checks targeting `x86_64-unknown-linux-gnu` selected the same 11 and 15 packages. These validate resolution only. Linux installation and execution remain outstanding. No CI changes, hosted workflows, browser runs, network listener, real supplier data or quality evaluation in C1.
 
 ## Review
 
@@ -165,12 +257,19 @@ Use a small response such as `{"error":{"code":"invalid_csv","role":"offers","re
 
 **M2.4B implementation review.** AI-assisted review covered the changed files, failure paths, package contents, local links and synthetic evidence. No outstanding B blocker found. The existing `record_decision` still creates a register on demand. The B checks use it only on an initialized temporary store. Keep the [existing-store write policy](#decision-and-result-integrity) as a prerequisite for HTTP decision submission.
 
+**M2.4C1 implementation review.** AI-assisted review covered code and dependency changes, new files, package contents, local links and the offline import graph. The editable versions matched the lock. A separate synthetic probe preserved UTF-8, leading zeros and `/?#` in an offer ID. The caller must generate a high-entropy secret. The factory checks [bearer syntax](https://www.rfc-editor.org/rfc/rfc6750#section-2.1) and cannot establish randomness. Application log checks do not cover a future server or proxy. The Linux gap remains open.
+
 ## Handoff
 
-M2.4B is complete. M2.4C remains a draft. Before HTTP work, settle the scope of D11 and O03, versions, lock tooling and packaging approval. Preserve the separate CLI register and shared validator.
+**The owner accepted C1.** [Windows checks passed](#c1-verification). The [API checks](#acceptance-and-validation-for-c1) still need Linux execution. The existing push workflow covers the offline path. A new CI job needs separate authorization. The earlier [Chromium gap](#publication-and-ci) concerns B only.
+
+Next, review the [C2 inspection scope](#remaining-m24c-scope) and the [large comparison case](#design-checks) before implementation. C1 approval does not cover further endpoints, contract changes or serving.
 
 ## Revision notes
 
 - 2026-12-28 · Revision 1 records design-only authorization, the initial API proposal and the restart acceptance criteria.
 - 2026-12-28 · Revision 2 records acceptance of M2.4A and local SQLite persistence, and authorization to implement M2.4B.
 - 2026-12-28 · Revision 3 records owner acceptance of M2.4B after Windows verification.
+- 2026-12-28 · Revision 4 records hosted CI evidence and proposes a read-only first increment, dependency policy and installation checks for owner review.
+- 2026-12-28 · Revision 5 records owner approval of C1, D11 and D21, including the toolchain and packaging changes.
+- 2026-12-28 · Revision 6 records owner acceptance of the C1 implementation with Linux API execution still outstanding.

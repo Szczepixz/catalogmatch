@@ -1,6 +1,7 @@
 """Run with the wheel environment's Python and -I, separately from source tests."""
 
 from importlib.metadata import distribution
+from importlib.util import find_spec
 import json
 from pathlib import Path
 import shutil
@@ -19,17 +20,25 @@ EXAMPLES = Path(__file__).resolve().parents[1] / "examples" / "synthetic-monitor
 
 
 class InstalledWheelTests(unittest.TestCase):
-    def test_only_product_files_and_no_runtime_dependencies(self):
+    def test_only_product_files_and_optional_api_dependencies(self):
         site = Path(sysconfig.get_path("purelib")).resolve()
         self.assertEqual(Path(catalogmatch.__file__).resolve(), site / "catalogmatch" / "__init__.py")
         package = distribution("catalogmatch")
-        self.assertFalse(package.requires)
+        self.assertEqual(package.version, "0.2.0")
+        self.assertEqual(package.metadata.get_all("Provides-Extra"), ["api"])
+        self.assertCountEqual(package.requires, [
+            'fastapi<0.170,>=0.169.1; extra == "api"',
+            'pydantic<2.15,>=2.14.4; extra == "api"',
+        ])
+        for module in ("fastapi", "pydantic", "starlette", "httpx", "httpx2", "uvicorn", "python_multipart"):
+            self.assertIsNone(find_spec(module), module)
         files = {
             str(path) for path in package.files
             if not path.parts[0].endswith(".dist-info") and path.suffix != ".pyc"
         }
         self.assertEqual(files, {
-            "catalogmatch/__init__.py", "catalogmatch/batch.py", "catalogmatch/batch_store.py",
+            "catalogmatch/__init__.py", "catalogmatch/api.py", "catalogmatch/batch.py",
+            "catalogmatch/batch_store.py",
             "catalogmatch/csv_input.py",
             "catalogmatch/decision_json.py", "catalogmatch/form.py", "catalogmatch/register.py",
             "catalogmatch/review.py", "catalogmatch/workflow.py",

@@ -82,6 +82,7 @@ Offers + catalog (CSV) → Validate → Suggest candidates → Operator review (
 | [Find candidates](title_review_shortlist.py) | Compare complete model codes, preserve suffixes and exclude conflicting identifiers. Explain why a shortlist is empty. |
 | [Review the evidence](catalogmatch/templates/operator-review.template.html) | Compare raw fields, cite evidence from both sides and record a match or an unresolved case. |
 | [Register decisions](catalogmatch/workflow.py) | Check the JSON against the review packet, reject blank citations and prevent conflicting replacements in [SQLite](catalogmatch/register.py). |
+| [Read batch progress](catalogmatch/api.py) | An optional in-process FastAPI route reopens a [batch store](catalogmatch/batch_store.py) and returns each offer's position, original ID and status in CSV order. |
 | [Evaluate models](model_comparison_report.py) | In a separate [simulation](decision_simulation.py), accept the first choice from each valid nonempty list and count errors, abstentions and review volume. |
 
 ## Run locally
@@ -96,7 +97,7 @@ The tests use synthetic inputs and the standard library. The [GitHub Actions wor
 
 ### Optional Python installation
 
-The [private package](pyproject.toml) includes the offline commands, the [batch workflow](catalogmatch/workflow.py), matching rules and [review form](catalogmatch/form.py). It has no third-party runtime dependencies. Use the repository checkout for tests, experiments, browser tools and sample CSVs. The wheel and [source distribution](MANIFEST.in) exclude these files.
+The [private package](pyproject.toml) includes the offline commands, the [batch workflow](catalogmatch/workflow.py), matching rules and [review form](catalogmatch/form.py). The base install has no third-party runtime dependencies. Only the [optional progress API](#optional-progress-api) requires the `api` extra. Use the repository checkout for tests, experiments, browser tools and sample CSVs. The wheel and [source distribution](MANIFEST.in) exclude these files.
 
 <details>
 <summary>Set up development tools and test an installed wheel</summary>
@@ -149,6 +150,58 @@ check=$(mktemp -d)
 "$check/bin/python" -I -m pip check
 "$check/bin/python" -I tests/check_wheel.py -v
 ```
+
+</details>
+
+### Optional progress API
+
+[`create_app(database, token)`](catalogmatch/api.py) exposes one operation, `GET /v1/batches/{packet}`, in process. Supply a private batch store and a random bearer token. The token grants access to every batch in that store. The [store](catalogmatch/batch_store.py) owns the original CSV bytes and has a different schema from a standalone CLI register. Use synthetic inputs. No network listener, HTTP uploads or decision writes are provided.
+
+<details>
+<summary>Run the locked API checks and read a synthetic batch on Windows</summary>
+
+Use a fresh PowerShell session in the repository root with pip 26.3.1 in `.venv` as above. The initial setup downloads tools, an isolated CPython 3.12.16 and packages. Keep uv's exact sync in its own environment outside the checkout. The offline commands and historical interpreter stay separate.
+
+```powershell
+$root = Join-Path $env:TEMP (New-Guid).ToString()
+py -3.12 -m venv --without-pip "$root/tools"
+.\.venv\Scripts\python.exe -m pip --python "$root/tools" install --only-binary=:all: uv==0.14.0
+$uv = "$root/tools/Scripts/uv.exe"
+$env:UV_PYTHON_INSTALL_DIR = "$root/python"
+$env:UV_PROJECT_ENVIRONMENT = "$root/source"
+& $uv python install 3.12.16 --no-bin --no-registry
+$cp = & $uv python find --managed-python 3.12.16 --no-python-downloads
+& $uv lock --check --python $cp --no-python-downloads
+& $uv sync --locked --no-default-groups --extra api --group api-test --python $cp --no-python-downloads
+$src = "$root/source/Scripts/python.exe"
+& $src -m unittest tests.check_api -v
+```
+
+The [API checks](tests/check_api.py) run offline after setup. Run the following in the same shell to read the three sample offers. Each should be `pending`. The temporary database is discarded when the example exits.
+
+```powershell
+@'
+from pathlib import Path
+import secrets
+from tempfile import TemporaryDirectory
+from fastapi.testclient import TestClient
+from catalogmatch.api import create_app
+from catalogmatch.batch_store import initialize_store, store_batch
+
+samples = Path("examples/synthetic-monitors")
+with TemporaryDirectory() as directory:
+    db = Path(directory) / "batch.sqlite"
+    initialize_store(db)
+    packet, _ = store_batch(db, (samples / "offers.csv").read_bytes(), (samples / "catalog.csv").read_bytes())
+    token = secrets.token_urlsafe(32)
+    with TestClient(create_app(db, token)) as client:
+        response = client.get(f"/v1/batches/{packet}", headers={"Authorization": f"Bearer {token}"})
+        response.raise_for_status()
+        print(response.json()["offers"])
+'@ | & $src -
+```
+
+For the runtime alone, sync into another fresh `UV_PROJECT_ENVIRONMENT` without `--group api-test`. The example uses the test client. See [Stage 003](docs/plans/003-fastapi-review-api.md#dependencies-and-packaging) for installation checks and limits.
 
 </details>
 
