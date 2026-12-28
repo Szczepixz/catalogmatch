@@ -82,7 +82,7 @@ Offers + catalog (CSV) → Validate → Suggest candidates → Operator review (
 | [Find candidates](title_review_shortlist.py) | Compare complete model codes, preserve suffixes and exclude conflicting identifiers. Explain why a shortlist is empty. |
 | [Review the evidence](catalogmatch/templates/operator-review.template.html) | Compare raw fields, cite evidence from both sides and record a match or an unresolved case. |
 | [Register decisions](catalogmatch/workflow.py) | Check the JSON against the review packet, reject blank citations and prevent conflicting replacements in [SQLite](catalogmatch/register.py). |
-| [Read batch progress](catalogmatch/api.py) | An optional in-process FastAPI route reopens a [batch store](catalogmatch/batch_store.py) and returns each offer's position, original ID and status in CSV order. |
+| [Read progress and inspect an offer](catalogmatch/api.py) | The optional in-process API reopens a [batch store](catalogmatch/batch_store.py) to list offer statuses in CSV order or show one offer against the entire catalog. |
 | [Evaluate models](model_comparison_report.py) | In a separate [simulation](decision_simulation.py), accept the first choice from each valid nonempty list and count errors, abstentions and review volume. |
 
 ## Run locally
@@ -93,11 +93,11 @@ Run commands from the repository root with Python 3.12. The examples below use t
 py -3.12 -m unittest discover -s tests -v
 ```
 
-The tests use synthetic inputs and the standard library. The [GitHub Actions workflow](.github/workflows/ci.yml) runs them from source on Linux before installing the [lint tools](ruff.toml) and checking the wheel. Pushes and pull requests use this Python job. A manual run also checks Chromium in a separate job.
+The tests use synthetic inputs and the standard library. The [GitHub Actions workflow](.github/workflows/ci.yml) runs them from source on Linux before installing the [lint tools](ruff.toml) and checking the base wheel. A final step checks the same wheel with locked API dependencies in isolated runtime and test environments and runs [the API suite](tests/check_api.py) explicitly. Pushes and pull requests use this Python job. A manual run also checks Chromium in a separate job.
 
 ### Optional Python installation
 
-The [private package](pyproject.toml) includes the offline commands, the [batch workflow](catalogmatch/workflow.py), matching rules and [review form](catalogmatch/form.py). The base install has no third-party runtime dependencies. Only the [optional progress API](#optional-progress-api) requires the `api` extra. Use the repository checkout for tests, experiments, browser tools and sample CSVs. The wheel and [source distribution](MANIFEST.in) exclude these files.
+The [private package](pyproject.toml) includes the offline commands, the [batch workflow](catalogmatch/workflow.py), matching rules and [review form](catalogmatch/form.py). The base install has no third-party runtime dependencies. Only the [optional review API](#optional-review-api) requires the `api` extra. Use the repository checkout for tests, experiments, browser tools and sample CSVs. The wheel and [source distribution](MANIFEST.in) exclude these files.
 
 <details>
 <summary>Set up development tools and test an installed wheel</summary>
@@ -153,9 +153,14 @@ check=$(mktemp -d)
 
 </details>
 
-### Optional progress API
+### Optional review API
 
-[`create_app(database, token)`](catalogmatch/api.py) exposes one operation, `GET /v1/batches/{packet}`, in process. Supply a private batch store and a random bearer token. The token grants access to every batch in that store. The [store](catalogmatch/batch_store.py) owns the original CSV bytes and has a different schema from a standalone CLI register. Use synthetic inputs. No network listener, HTTP uploads or decision writes are provided.
+[`create_app(database, token)`](catalogmatch/api.py) exposes two read-only operations in process. Supply a private [batch store](catalogmatch/batch_store.py) and a random bearer token. The token grants access to every batch in that store. The store owns the original CSV bytes and has a different schema from a standalone CLI register. Use synthetic inputs. No network listener, HTTP uploads or decision writes are provided.
+
+- `GET /v1/batches/{packet}` returns positions, original offer IDs and statuses in CSV order after checking stored decisions.
+- `GET /v1/batches/{packet}/offers/{position}` uses a one-based position from progress. Use `2` for the second row even when its ID is `0002`. The response preserves the ID as `query` and includes the raw offer, full catalog, alias map, suggestions and shortlist context. Inspection reads the verified originals independently of decisions and leaves progress unchanged.
+
+Follow `catalog_order` to display every reference. Compare `comparisons.offer` with `comparisons.references[alias]` for condition and response time. Each attribute identifies its source field and value, or contains two nulls when unavailable. The [inspection format](docs/plans/003-fastapi-review-api.md#m24c2-inspection) shares the offer attributes across references. The offline v1 decision format keeps its original pair snapshots.
 
 <details>
 <summary>Run the locked API checks and read a synthetic batch on Windows</summary>
@@ -177,7 +182,7 @@ $src = "$root/source/Scripts/python.exe"
 & $src -m unittest tests.check_api -v
 ```
 
-The [API checks](tests/check_api.py) run offline after setup. Run the following in the same shell to read the three sample offers. Each should be `pending`. The temporary database is discarded when the example exits.
+The [API checks](tests/check_api.py) run offline after setup. The example prints three pending offers, then `0002 Open box New` for the second offer and reference `R1`. The temporary database is discarded when the example exits.
 
 ```powershell
 @'
@@ -195,9 +200,16 @@ with TemporaryDirectory() as directory:
     packet, _ = store_batch(db, (samples / "offers.csv").read_bytes(), (samples / "catalog.csv").read_bytes())
     token = secrets.token_urlsafe(32)
     with TestClient(create_app(db, token)) as client:
-        response = client.get(f"/v1/batches/{packet}", headers={"Authorization": f"Bearer {token}"})
+        url = f"/v1/batches/{packet}"
+        headers = {"Authorization": f"Bearer {token}"}
+        response = client.get(url, headers=headers)
         response.raise_for_status()
         print(response.json()["offers"])
+        response = client.get(f"{url}/offers/2", headers=headers)
+        response.raise_for_status()
+        view = response.json()
+        sides = view["comparisons"]
+        print(view["query"], sides["offer"]["condition"]["value"], sides["references"]["R1"]["condition"]["value"])
 '@ | & $src -
 ```
 

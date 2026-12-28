@@ -2,13 +2,13 @@
 
 | Revision | Date | Selected task | Status | Baseline |
 | --- | --- | --- | --- | --- |
-| 6 | 2026-12-28 | M2.4C1 read batch progress | done | `f21b4b4` |
+| 8 | 2026-12-28 | M2.4C2 inspection and Linux API check | review | `8338b96` |
 
-**Authorization.** The owner accepted M2.4A, [M2.4B](#sqlite-recovery-verification) and all three revision 4 handoff items for C1 only. This covers the progress route, isolated tools and Python, dependency resolution and installation, lock, packaging, tests and documentation. No other endpoints, listener, CI changes or publication.
+**Authorization.** The owner accepted M2.4A, [M2.4B](#sqlite-recovery-verification), [M2.4C1](#c1-verification) and all three revision 7 handoff items. A covers one Linux CI step, B approves the C2 contract and C authorizes the in-process inspection GET, tests and documentation. No workflow dispatch, new dependencies, listener, other operations or Git publication.
 
-**Accepted direction.** Keep the modular monolith and the five operations for one local operator. M2.4B demonstrated recovery from immutable CSVs and decisions in SQLite. C1 reads progress for an existing batch through one [in-process FastAPI route](../../catalogmatch/api.py).
+**Accepted direction.** Keep the modular monolith and the five operations for one local operator. M2.4B demonstrated recovery from immutable CSVs and decisions in SQLite. C1 and C2 expose [in-process progress and offer inspection](../../catalogmatch/api.py).
 
-[HTTP](#http-contract) · [Dependencies](#dependencies-and-packaging) · [C1](#m24c-implementation) · [Verification](#c1-verification) · [M2.4B](#sqlite-recovery-verification) · [GitHub Actions](#publication-and-ci) · [Handoff](#handoff)
+[HTTP](#http-contract) · [Dependencies](#dependencies-and-packaging) · [C1](#c1-verification) · [GitHub Actions](#publication-and-ci) · [Linux CI](#linux-api-check) · [C2](#m24c2-inspection) · [Size measurements](#inspection-size-experiment) · [Handoff](#handoff)
 
 ## Goal and scope
 
@@ -29,7 +29,7 @@ An operator can submit a pair of CSVs, inspect any offer against the entire cata
 
 ## Decisions and constraints
 
-[D11, D20 and D21](../DECISIONS.md) cover the HTTP boundary, local persistence and the O03 toolchain decision. The HTTP contract below is the accepted target. Only progress is in C1. D06 requires human review where evidence is insufficient. The stricter current M2 policy requires a decision for **every** offer.
+[D11, D20 and D21](../DECISIONS.md) cover the HTTP boundary, local persistence and the O03 toolchain decision. The five operations and top-level fields below are the accepted target. The [nested inspection format and position rules](#m24c2-inspection) are approved for C2. D06 requires human review where evidence is insufficient. The stricter current M2 policy requires a decision for **every** offer.
 
 ### HTTP contract
 
@@ -64,7 +64,7 @@ After commit the service owns both originals and the register. Keep the store pr
 ### Request handling and limits
 
 - **Access.** Exercise the adapter in process first. For a future local listener, bind only to loopback and require a locally configured bearer token on every operation before processing bodies. Refuse startup without a credential. [FastAPI's bearer helper](https://fastapi.tiangolo.com/reference/security/#fastapi.security.HTTPBearer) extracts credentials. The application must verify them. One token grants access to the whole store. Avoid browser cookies, permissive CORS and remote documentation assets. Shared or network use requires a new access design.
-- **Limits.** Reuse the store limits of 64 KiB per CSV, 100 offers and 200 references. The initial scan covers at most 20,000 pairs. Proposed transport budgets are 144 KiB including multipart overhead and 512 KiB per decision. Verify boundaries and decision sizes before accepting them. Input limits alone do not ensure small [inspection responses](#design-checks). Keep offline limits unchanged.
+- **Limits.** Reuse the store limits of 64 KiB per CSV, 100 offers and 200 references. The initial scan covers at most 20,000 pairs. Proposed transport budgets are 144 KiB including multipart overhead and 512 KiB per decision. Verify boundaries before accepting them. The [size experiment](#inspection-size-experiment) shows that valid inspections and decisions with snapshots can exceed 512 KiB. Keep offline limits unchanged.
 - **Transport.** Reject unsupported media types and content encodings. Count bytes [at ASGI receive](https://starlette.dev/middleware/#requestbodylimitmiddleware) before buffering beyond the limit, even without `Content-Length`. Apply the [upload checks](#remaining-m24c-scope) separately from the bounded, single [decision stream](https://starlette.dev/requests/#body).
 - **Execution.** Let async dependencies read the request. Use [synchronous endpoints](https://fastapi.tiangolo.com/async/#path-operation-functions) for blocking workflow calls. Open and close each SQLite connection inside its operation. Avoid sharing connections across threads or holding transactions during upload, packet preparation, validation or response delivery.
 
@@ -130,7 +130,9 @@ The [wheel check](../../tests/check_wheel.py) now performs an exact [metadata](h
 | M2.4A | done | This design, constraints and next task | Accepted M2.3H and authorization to design |
 | M2.4B | done | Persist and recover the original pair locally | Accepted M2.4A, SQLite and B scope |
 | M2.4C1 | done | In-process progress for an existing batch | B and accepted revision 4 handoff |
-| M2.4C2–C3 | draft | Inspection, then bounded upload | C1 and separate approval |
+| C1 Linux check | review | Exercise the optional API from the installed wheel in CI | Accepted A, hosted run pending |
+| M2.4C2 | review | Inspect one offer against the entire catalog in process | C1 and accepted B and C |
+| M2.4C3 | draft | Bounded upload | C2 and separate approval |
 | M2.4D | draft | Submit decisions and export through HTTP with offline parity | C and approval of the existing-store write path |
 
 ### M2.4C implementation
@@ -166,9 +168,51 @@ Use synthetic data, temporary stores and no network during tests. Keep [check_ap
 | Offline regression | Run [standard discovery, Ruff and isolated wheel checks](../../README.md#run-locally) with the API absent. Inspect wheel and sdist contents. Preserve the clean base `--no-index` install, `pip check`, CLI, template and recovery tests outside the checkout with `-I`. Verify no HTTP packages are installed or imported by the base workflow. |
 | Locked API on Windows and Linux | Use fresh runtime and test profiles. For installed checks [add `--no-install-project`](https://docs.astral.sh/uv/reference/cli/#uv-sync--no-install-project) to locked sync. Install the same wheel with `--no-index --find-links <wheel-dir> "catalogmatch[api]==0.2.0"` via [pip targeting the environment](https://pip.pypa.io/en/stable/topics/python-option/). Check dependencies and actual import paths. Outside the tree use `-I` to create the app and inspect its schema without test tools, then run an installed GET smoke test with the test group. Record the OS, versions, lock, checks and any platform gap. |
 
+### Linux API check
+
+**Implemented locally.** One named step runs in [`checks`](../../.github/workflows/ci.yml) after the isolated base-wheel check on all current triggers. Reuse its Linux runner, pip 26.3.1 and the single wheel in `$RUNNER_TEMP/dist`. Keep discovery before installs, Ruff, the dependency-free wheel environment, permissions, timeouts and manual Chromium unchanged. A separate job would need another build or artifact transfer. The added step shares the job timeout and runs only after earlier checks pass.
+
+1. Follow the [locked setup](../../README.md#optional-review-api) in fresh directories under `$RUNNER_TEMP`. Bootstrap binary `uv==0.14.0` in a tools venv via pip. Select managed CPython 3.12.16 with [`uv python install 3.12.16 --no-bin`](https://docs.astral.sh/uv/reference/cli/#uv-python-install--no-bin). Record interpreter origin, Python, SQLite and uv versions. Run `uv lock --check` from the checkout. Pass the chosen interpreter and `--no-python-downloads` to lock and sync.
+2. Set a distinct absolute `UV_PROJECT_ENVIRONMENT` for each of two [locked profiles](#lock-and-environments). Run `uv sync --locked --no-default-groups --extra api --no-install-project`, adding `--group api-test` only for tests. Use [`python -m pip --python <env>`](https://pip.pypa.io/en/stable/topics/python-option/) for `install --no-index --find-links "$RUNNER_TEMP/dist" "catalogmatch[api]==0.2.0"` and `check` in both. This exercises the built distribution over the locked dependencies without an editable install.
+3. Outside the checkout, clear `PYTHONPATH` and use each environment's interpreter directly. Under `-I` assert the API imports from that environment, create the app and check its schema. Require no HTTP test client in runtime. In the test profile copy only [check_api.py](../../tests/check_api.py) and [test_operator_contracts.py](../../tests/test_operator_contracts.py) into a temporary `tests/` under an empty working directory. From its parent run `python -m unittest tests.check_api -v` explicitly. The suite imports its fixtures through `tests` and already exercises an isolated child GET.
+
+**Pass condition.** Require the existing offline checks, both installed profiles and all API tests (13 at C1) to pass in a hosted run for the reviewed SHA. Fail on stale lock, missing dependencies, source imports or skipped API execution. Record the run and step results. No new action, lock, project dependency or additional source/API matrix. See the [CI description](../../README.md#run-locally).
+
+### M2.4C2 inspection
+
+**Approved scope.** Add only `GET /v1/batches/{packet}/offers/{position}` to [create_app](../../catalogmatch/api.py), with strict response models, [explicit API tests](../../tests/check_api.py) and the corresponding README, plan and STATE updates. Reuse the optional stack and domain functions. No client, upload, decision write, export, storage change, cache or server. Keep `monitor-review-1` and the offline form and decision formats unchanged.
+
+1. On a matched GET reuse `Depends(check_request)` and the packet pattern. Require exactly one valid bearer credential before reading ASGI chunks, validating parameters or touching SQLite. Return 401 with the bearer challenge on failure. Reject the first nonempty body chunk with 400. Keep the route segments as strings so a router converter cannot bypass these checks.
+2. Require the decoded position to match `^[1-9][0-9]*$` (ASCII). Zero, signs, whitespace, leading zeros, fractions and non-ASCII digits give `400 invalid_parameters`. In the synchronous handler call [`load_batch`](../../catalogmatch/batch_store.py) once. A missing packet or positive position beyond `len(query_order)` gives `404 not_found` in a healthy store. Compare digit count with the length of the decimal row count before [integer conversion](https://docs.python.org/3.12/library/stdtypes.html#integer-string-conversion-length-limitation). Index only after the range check.
+3. Resolve `query = query_order[position - 1]` and project only `cases[query]` without mutating its shared dictionaries. Recovery rechecks the schema, version, limits and byte identity and rebuilds all shortlists. Compute comparisons only for this case. Inspection depends on the originals alone. Do not read decision payloads or call `project_results`. A corrupt decision still blocks progress and export. A damaged store schema blocks inspection too.
+
+#### Inspection response
+
+Use the [nine agreed fields](#http-contract) with strict types and forbidden extra fields on fixed objects. Use [Pydantic aliases](https://docs.pydantic.dev/latest/concepts/fields/#field-aliases) for the exact external keys. Keep required nullable fields present in JSON and OpenAPI. Build an explicit projection. Exclude other offers, status, decisions, operator rationales, source files, paths and internal features.
+
+| Fields | Meaning and invariants |
+| --- | --- |
+| `packet`, `query` | Verified `rebuilt["version"]` and the exact offer ID string, including case, leading zeros and punctuation. Position is a locator only. |
+| `offer`, `catalog` | One record and a map from every alias to a record. Each record contains exactly the [seven raw strings](../../catalogmatch/csv_input.py) `<page title>`, `manufacturer`, `model name`, `manufacturer part number`, `condition`, `response time`, `description`. Preserve empty strings, whitespace and Unicode. |
+| `catalog_order`, `catalog_ids` | List the keys of [the original alias map](../../catalogmatch/batch.py) in CSV order, once each, and return that full alias-to-original-ID map. Require the same keys in `catalog` and `comparisons.references`. Never sort aliases lexically. |
+| `suggestions`, `shortlist_context` | Copy [the existing result](../../title_review_shortlist.py). Return 1–3 unranked aliases in catalog order when `empty_reason` is null, otherwise `[]`. Reasons are `no_code`, `no_title_match`, `identifier_conflict` or `overflow`. Include `limit` (3), `title_match_count`, every `qualified` alias in order even on overflow and sorted `conflict_fields` in the existing identifier namespaces. |
+| `comparisons` | One `offer` object and a `references` map indexed by alias. Each side has exactly `response time` and `condition`. For each attribute use [`review.attribute(record, field)`](../../catalogmatch/review.py) once to get `{field, value}`. Keep direct values verbatim, the single time inferred from `<page title>` with its source, or two nulls for unavailable evidence. |
+
+For example, the [`003` fixture](../../tests/test_operator_contracts.py) gives `comparisons.offer["response time"] = {"field":"<page title>","value":"5 ms"}` while `comparisons.references.R1["response time"]` cites `response time`. For alias `r` and attribute `f`, the v1 pair at `[r][f]` is `{offer: comparisons.offer[f], reference: comparisons.references[r][f]}`. The [offline renderer](../../catalogmatch/form.py) keeps its per-alias pairs. A future decision may omit optional snapshots or supply the original v1 pairs for selected plus inspected aliases. Always validate against rebuilt evidence.
+
+#### C2 acceptance and validation
+
+| Check | Required evidence before acceptance |
+| --- | --- |
+| Contract and parity | Assert exact independent JSON for LF positions 1 and 2 (`20`, `003`), including the full alias map and title fallback. Check restored pairs against `CURRENT` and [review tests](../../tests/test_review.py). Cover ambiguous times, placeholders, raw multiline and markup-like text, non-ASCII and `/?#` IDs, and order through `R10`. Cover all four empty reasons, 1–3 suggestions, overflow and a reference outside the shortlist. |
+| Read isolation | Seed temporary stores and reopen in a fresh process. Compare responses before and after decisions and database bytes around each GET. An invalid decision payload alone leaves inspection available while C1 rejects progress. Verify no unrelated offer or rationale leaks. Use inert text in any future UI. |
+| Boundary and failures | Repeat C1 auth, ASGI receive, malformed packet, routing and [failure checks](#acceptance-and-validation-for-c1). Add invalid positions, last row, first absent row and a 5,000-digit position. Reuse the [C1 mappings](#m24c-implementation), including 409, real lock 503 with recovery and safe 500 on invalid projection. Require JSON and `Cache-Control: no-store` on success and errors. Keep tokens, packet, position values, raw fields, IDs, paths and exceptions out of errors and application logs. |
+| Schema and size | Extend the one-path OpenAPI assertion to exactly two authenticated GETs. Preserve all C1 checks. Verify aliased nested keys, patterns, no request body, common error schemas and no automatic 422. Measure actual uncompressed response bytes on the [large cases](#inspection-size-experiment). Require all pairs to survive. In the 60 KiB case the long condition occurs only twice, in raw evidence and the offer attribute. Increasing it by one ASCII byte should add only two bytes. |
+
+Run [the locked API suite](../../README.md#optional-review-api) from source and the installed wheel, then offline discovery, Ruff and [base wheel checks](#acceptance-and-validation-for-c1). Record Windows and Linux separately. Report any missing platform result. Revisit the contract before adding fields, truncation, new limits or changing domain rules.
+
 #### Remaining M2.4C scope
 
-- **C2 — inspection.** Resolve one-based position against `query_order`, preserve string IDs and all seven evidence names, return one case, explicit catalog order, full alias map, shortlist context and [comparisons](../../catalogmatch/review.py) for every reference. Verify empty and overflow suggestions, punctuation, leading zeros and all aliases. Measure the [large comparison case](#design-checks) before exposing it. Get approval before changing fields, limits or deduplicating the wire format.
 - **C3 — upload.** Authenticate before parsing. [FastAPI 0.169.1](https://github.com/fastapi/fastapi/blob/0.169.1/fastapi/routing.py) reads declared form bodies before solving dependencies. Use direct request access after auth and document multipart explicitly. Use [`request.form(max_files=2, max_fields=0)`](https://starlette.dev/requests/#request-files) as a context manager. Check all occurrences, names and file types. `max_part_size` applies only to text fields. Read up to `MAX_CSV_BYTES + 1` per file, close both and pass original bytes to `store_batch` once. Preserve `201/200` and relative `Location`. Map `BatchLimitExceeded` to 413. Isolate input validation errors from storage corruption without parsing messages.
 - **Upload tests.** Verify total size including framing on actual ASGI chunks, absent or understated length, byte and row boundaries, disconnect, malformed and extra parts, cleanup and retry. The [built-in limiter](https://github.com/Kludex/starlette/blob/1.11.2/starlette/middleware/body_limit.py) can send plain-text 413 on declared length. Verify auth precedence, JSON errors and headers before relying on it. Use a small receive wrapper if necessary. TestClient alone does not establish chunk boundaries. No files or rows from a rejected upload.
 
@@ -223,6 +267,11 @@ Use synthetic data, temporary stores and no network during tests. Keep [check_ap
 
 ### Publication and CI
 
+**C1 · 2026-12-28, around 14:14 UTC.** The checkout was clean. Local `HEAD`, `origin/main` and GitHub's live [main ref](https://api.github.com/repos/Szczepixz/catalogmatch/git/ref/heads/main) all pointed to [`8338b96e8a8afd794359ca0b3dcd6f0be9fbb410`](https://github.com/Szczepixz/catalogmatch/commit/8338b96e8a8afd794359ca0b3dcd6f0be9fbb410). After a sandbox DNS failure, read-only GitHub REST queries confirmed one [push run](https://github.com/Szczepixz/catalogmatch/actions/runs/52312293552) for the full SHA, completed successfully. Checked [all job attempts](https://api.github.com/repos/Szczepixz/catalogmatch/actions/runs/52312293552/jobs?filter=all) and manual run history. No workflow was triggered during review.
+
+- GitHub reports success for Python 3.12 on Linux in [attempt 1](https://github.com/Szczepixz/catalogmatch/actions/runs/52312293552/job/161785644774) and [attempt 2](https://github.com/Szczepixz/catalogmatch/actions/runs/52312293552/job/161785919586). Offline discovery, Ruff and the isolated base-wheel build and tests passed. Chromium was skipped in both. The only manual run listed still covers `a38cdae`.
+- At that SHA [CI](https://github.com/Szczepixz/catalogmatch/blob/8338b96e8a8afd794359ca0b3dcd6f0be9fbb410/.github/workflows/ci.yml) ran default `test*.py` discovery and [check_wheel.py](../../tests/check_wheel.py) explicitly. The latter requires HTTP packages to be absent. Neither ran [check_api.py](../../tests/check_api.py) or consumed [uv.lock](../../uv.lock). **Linux API installation and execution remain unverified.** See the [new local step](#linux-api-check).
+
 **2026-12-28 13:01 UTC.** GitHub's `refs/heads/main` matched the clean local baseline [`f21b4b4a301dd5dd93a1734bcbd97a7dfb9791c3`](https://github.com/Szczepixz/catalogmatch/commit/f21b4b4a301dd5dd93a1734bcbd97a7dfb9791c3). Checked runs by full SHA, job steps and manual run history against [ci.yml](../../.github/workflows/ci.yml).
 
 - [Push run 52298465243](https://github.com/Szczepixz/catalogmatch/actions/runs/52298465243) succeeded. The Python 3.12 Linux job passed offline tests, Ruff and the isolated wheel build/install checks.
@@ -238,7 +287,7 @@ Use synthetic data, temporary stores and no network during tests. Keep [check_ap
 
 ### C1 verification
 
-**2026-12-28 · Windows x64.** Started at `f21b4b4` with the revision 4 plan and STATE edits present. Added [api.py](../../catalogmatch/api.py), [check_api.py](../../tests/check_api.py) and [uv.lock](../../uv.lock). Updated [project metadata](../../pyproject.toml), [wheel checks](../../tests/check_wheel.py), [README](../../README.md#optional-progress-api), [decisions](../DECISIONS.md), [brief](../PROJECT_BRIEF.md#architecture-direction), this plan and [STATE](../STATE.md). The brief still listed the approved framework as a candidate.
+**2026-12-28 · Windows x64.** Started at `f21b4b4` with the revision 4 plan and STATE edits present. Added [api.py](../../catalogmatch/api.py), [check_api.py](../../tests/check_api.py) and [uv.lock](../../uv.lock). Updated [project metadata](../../pyproject.toml), [wheel checks](../../tests/check_wheel.py), [README](../../README.md#optional-review-api), [decisions](../DECISIONS.md), [brief](../PROJECT_BRIEF.md#architecture-direction), this plan and [STATE](../STATE.md). The brief still listed the approved framework as a candidate.
 
 | Check | Result |
 | --- | --- |
@@ -251,6 +300,47 @@ Use synthetic data, temporary stores and no network during tests. Keep [check_ap
 
 **Gap.** Neither WSL nor a Docker executable was available. Two offline `uv sync --locked --dry-run` checks targeting `x86_64-unknown-linux-gnu` selected the same 11 and 15 packages. These validate resolution only. Linux installation and execution remain outstanding. No CI changes, hosted workflows, browser runs, network listener, real supplier data or quality evaluation in C1.
 
+### Inspection size experiment
+
+**2026-12-28 · Windows, CPython 3.12.4, SQLite 3.45.3.** Used synthetic CSVs through `initialize_store`, `store_batch` and `load_batch` in a temporary directory. Reads left database bytes unchanged. For each query measured `len(json.dumps(obj, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))`. These are **complete modeled JSON bodies in bytes** for one inspection unless marked as a sum. No HTTP, headers, compression, time or peak memory measurements are implied.
+
+Use the [inspection envelope](#inspection-response) for every variant. **Pairs** uses the [form's](../../catalogmatch/form.py) `{alias: comparison(offer, record)}` map. **By side** uses `comparisons.offer` once and `comparisons.references` for all aliases. **Field references** uses the same split but replaces direct attributes with the raw field name and missing attributes with null. Only derived title times retain `{field, value}`.
+
+| Synthetic input | Pairs | By side | Field references |
+| --- | ---: | ---: | ---: |
+| [LF fixture](../../tests/test_operator_contracts.py), position 2, 3 references | 1,704 | 1,473 | 1,302 |
+| [Pilot](../m21-synthetic-pilot.md#reproduction-and-integrity), largest body per variant | 106,323 | 75,487 | 64,767 |
+| Pilot, sum of 100 separate inspections × 200 references | 9,834,745 | 7,538,389 | 6,469,642 |
+| 60 KiB condition, 200 references | 12,422,741 | 175,295 | 104,611 |
+| 60 KiB response time instead | 12,423,541 | 175,299 | 104,615 |
+| Both CSVs at 64 KiB, ASCII padding | 13,351,675 | 307,234 | 170,585 |
+| Both CSVs at 64 KiB, U+0001 padding | 79,743,520 | 1,581,304 | 807,620 |
+
+**Reproduction.** Generate the [pilot](../../monitor_pilot.py) with the [published command](../../README.md#generate-the-synthetic-monitor-pilot). Both [CSV digests](../../monitor_pilot_freeze.py) and the packet matched. For the large case use LF headers from the fixture, offer row `Q,,,,,<padding>,,\n` with 61,440 ASCII `x` characters and rows `{i},,,,,,,example\n` for decimal IDs 0 through 199. The files are 61,531 and 3,574 bytes. Move padding one column right for the time case. For both 64 KiB cases fill the offer condition and reference 0 condition to exactly 65,536 bytes per file with the indicated character. Keep every other cell unchanged.
+
+**Cause and trade-off.** The original [comparison map alone](#design-checks) reproduced **12,327,493 bytes**, versus **80,047** by side. The original body repeats the condition in 200 pairs plus raw evidence. The proposed body removes 199 copies (12,226,560 bytes) plus repeated structure. Adding one `x` to the 60 KiB condition grew the three bodies by 201, 2 and 1 bytes respectively. The eight other fields already occupy 95,233 bytes. The by-side layout cuts this full example by 98.59% and the pilot total by 23.35%. The catalog still travels once per inspection. Escaping one control byte as six JSON bytes demonstrates why the large ASCII example gives no universal bound.
+
+**Recommendation.** Keep both sides as uniform attributes. Field references save another 14.18% across the pilot but require clients to distinguish null, a field name and a derived object and resolve raw values. Omitting comparisons pushes inference into clients. Pagination or lazy fetching adds calls and changes full-catalog inspection. Gzip at level 6 reduced the repeated map to 26,345 bytes in a separate probe, leaving the full decompressed structure. Keep existing input limits. Require [real response checks](#c2-acceptance-and-validation) before considering any transport cap.
+
+**Compatibility.** Recombining the two sides after a JSON round trip reproduced [`review.comparison`](../../catalogmatch/review.py) on all 20,000 pilot pairs. The LF fixture also reproduced the independently specified `CURRENT` snapshots and passed `validate`. A separate offer ID containing `/?#` retained all 200 qualifying aliases with `overflow` and no suggestions. A malformed stored decision left `load_batch` unchanged and failed `read_decisions` as expected.
+
+**M2.4D risk.** The same long-condition fixture with all 200 aliases selected, `R1` inspected, `condition` and `description` citations and reason `synthetic` passed v1 validation both with snapshots (12,342,115 compact bytes) and without (14,607). The proposed 512 KiB decision budget would exclude the first. Keep snapshots optional. Resolve the write budget separately before D. Changing the GET cannot resolve this limit.
+
+**Planning checks.** `py -3.12 -B -m unittest tests.test_batch_store tests.test_batch tests.test_review tests.test_workflow tests.test_operator_contracts tests.test_monitor_shortlists` passed 48 tests. Repeated the experiment and checked all table values and percentages. Reviewed the diff, whitespace, tables, tracked relative paths and heading targets. Only this plan and [STATE](../STATE.md) changed. No local API suite, Linux run, browser, build, install, lock update, quality evaluation or F1-S access in this review.
+
+### C2 verification
+
+**2026-12-28 · Windows x64.** Started at `8338b96` with the revision 7 plan and STATE edits present. Updated [CI](../../.github/workflows/ci.yml), [the adapter](../../catalogmatch/api.py), [API checks](../../tests/check_api.py), [README](../../README.md#optional-review-api), the [brief](../PROJECT_BRIEF.md#architecture-direction), this plan and [STATE](../STATE.md). The brief described progress alone. No changes to dependencies, the lock, package version, offline or storage contracts.
+
+| Check | Observed result |
+| --- | --- |
+| Source API | On managed CPython 3.12.16 and SQLite 3.55.0, 13 C1 tests passed before changes. Both new fixture and size tests first failed with 404. All 18 tests then passed, including both routes after restart, auth before receive, exact JSON, all empty reasons, alias order, error privacy, real contention and the two-path schema. The README example returned three pending offers and `0002 Open box New`. |
+| Response bytes | Measured uncompressed `TestClient` bodies from verified stored pairs. Every [by-side measurement](#inspection-size-experiment) matched the model. The long condition produced 175,295 bytes and one extra ASCII character added two bytes. The two 64 KiB inputs with U+0001 padding produced 1,581,304 bytes. These examples establish no upper bound or latency guarantee. |
+| Pilot | Generated inputs on CPython 3.12.4 and verified both digests. Inspected positions 1–100 through the API. All raw records, original IDs, order, suggestions and context matched recovery. All 20,000 reconstructed pairs equaled `review.comparison`. Responses totaled 7,538,389 bytes (75,313–75,487 each). Database bytes stayed unchanged. |
+| Offline and distributions | All 204 offline tests passed on CPython 3.12.4. Ruff passed. Built sdist and wheel offline from a clean copy of product files. Inspected the sdist and verified all 18 wheel entries against the checkout. The isolated base install passed `pip check` and all three [wheel tests](../../tests/check_wheel.py) without HTTP dependencies. |
+| Installed API | uv 0.14.0 passed `lock --check`. Fresh locked profiles selected 11 runtime and 15 test dependencies. Both accepted the same wheel with `[api]` and `--no-index`, passed `pip check` and ran the CI import and schema probe under `-I`. No test client in runtime. All 18 tests passed outside the checkout with only the two test files copied. |
+| CI | Parsed YAML and compared with HEAD after removing the single added step in memory. All other configuration matched. Git Bash `-n` accepted the new script. Sandbox restrictions on uv cache writes and Git Bash initialization required approved retries. Windows checks used the existing C1 tools and offline cache. No installed WSL distribution or Docker executable. **Linux execution and hosted verification are pending.** |
+
 ## Review
 
 **M2.4A accepted.** The highest risks are losing decision information during JSON decoding and accepting a different batch after restart. The controls are raw-byte validation and verified reconstruction before use. Local access, retention, limits, processing-version discipline and cost per request remain assumptions. The probes verify current Python behavior only. They provide no evidence of HTTP safety, operator usability or matching quality.
@@ -259,11 +349,13 @@ Use synthetic data, temporary stores and no network during tests. Keep [check_ap
 
 **M2.4C1 implementation review.** AI-assisted review covered code and dependency changes, new files, package contents, local links and the offline import graph. The editable versions matched the lock. A separate synthetic probe preserved UTF-8, leading zeros and `/?#` in an offer ID. The caller must generate a high-entropy secret. The factory checks [bearer syntax](https://www.rfc-editor.org/rfc/rfc6750#section-2.1) and cannot establish randomness. Application log checks do not cover a future server or proxy. The Linux gap remains open.
 
+**M2.4C2 implementation review.** Inspected the diff, package contents, local links, heading targets, tables and whitespace. The API preserves v1 evidence on the synthetic checks without repeating offer attributes for each reference. Inspection still rebuilds all shortlists and returns the full catalog per request. No network server, browser, production workload or quality evaluation was exercised. The installed Windows checks cover the workflow's Python probes. The Linux runner, tool bootstrap and complete Bash step still need a hosted run.
+
 ## Handoff
 
-**The owner accepted C1.** [Windows checks passed](#c1-verification). The [API checks](#acceptance-and-validation-for-c1) still need Linux execution. The existing push workflow covers the offline path. A new CI job needs separate authorization. The earlier [Chromium gap](#publication-and-ci) concerns B only.
+**Revision 8 is ready for review.** The owner approved A, B and C. Review the [Windows results](#c2-verification) and the [Linux step](#linux-api-check). After separately authorized publication, verify the run for that exact SHA including the installed API step. The [C1 run](#publication-and-ci) predates the new step.
 
-Next, review the [C2 inspection scope](#remaining-m24c-scope) and the [large comparison case](#design-checks) before implementation. C1 approval does not cover further endpoints, contract changes or serving.
+The [next endpoint](#remaining-m24c-scope) is bounded upload, subject to separate approval. Keep the decision-size question open for M2.4D. No upload, listener, write policy, workflow dispatch or Git publication is authorized here.
 
 ## Revision notes
 
@@ -273,3 +365,5 @@ Next, review the [C2 inspection scope](#remaining-m24c-scope) and the [large com
 - 2026-12-28 · Revision 4 records hosted CI evidence and proposes a read-only first increment, dependency policy and installation checks for owner review.
 - 2026-12-28 · Revision 5 records owner approval of C1, D11 and D21, including the toolchain and packaging changes.
 - 2026-12-28 · Revision 6 records owner acceptance of the C1 implementation with Linux API execution still outstanding.
+- 2026-12-28 · Revision 7 verifies C1 publication and CI, proposes the missing Linux check and prepares C2 for owner review using measured JSON sizes and v1 parity.
+- 2026-12-28 · Revision 8 records approval of A, B and C, the Linux CI step, C2 implementation and Windows verification.

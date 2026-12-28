@@ -47,7 +47,7 @@ Autonomous purchasing, ERP integration, global product clustering, arbitrary PDF
 ## Architecture direction
 Begin with a local Python experiment. Keep normalization, retrieval, scoring, policy and reporting separable. Prefer a modular monolith for the application.
 
-[D11, D20 and D21](DECISIONS.md) select SQLite for local batches and optional FastAPI/Pydantic for in-process progress reads. The offline workflow uses the standard library. PostgreSQL, scikit-learn and Sentence Transformers remain candidates. Defer pgvector, queues, Redis, MLflow and ANN indexes until useful. A simple review UI is sufficient. Avoid learning an unrelated frontend stack unless required.
+[D11, D20 and D21](DECISIONS.md) select SQLite for local batches and optional FastAPI/Pydantic for [in-process progress and offer inspection](../README.md#optional-review-api). The offline workflow uses the standard library. PostgreSQL, scikit-learn and Sentence Transformers remain candidates. Defer pgvector, queues, Redis, MLflow and ANN indexes until useful. A simple review UI is sufficient. Avoid learning an unrelated frontend stack unless required.
 
 ## Planning assumptions
 - CPU-first; no dedicated GPU required for the initial scope.

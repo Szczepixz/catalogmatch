@@ -35,6 +35,44 @@ jobs:
           wheel-env/bin/python -m pip install --no-index dist/*.whl
           wheel-env/bin/python -m pip check
           wheel-env/bin/python -I "$GITHUB_WORKSPACE/tests/check_wheel.py" -v
+      - name: Test the installed API with locked dependencies
+        run: |
+          unset PYTHONPATH
+          python -m venv --without-pip "$RUNNER_TEMP/tools"
+          python -m pip --python "$RUNNER_TEMP/tools" install --only-binary=:all: uv==0.14.0
+          uv="$RUNNER_TEMP/tools/bin/uv"
+          "$uv" --version
+          "$uv" python install 3.12.16 --no-bin
+          api_python=$("$uv" python find --managed-python 3.12.16 --no-python-downloads)
+          "$api_python" -c 'import sys, sqlite3; print(sys.executable, sys.version, sqlite3.sqlite_version)'
+          "$uv" lock --check --python "$api_python" --no-python-downloads
+          for profile in runtime test; do
+            export UV_PROJECT_ENVIRONMENT="$RUNNER_TEMP/api-$profile"
+            groups=()
+            if [[ "$profile" == test ]]; then groups=(--group api-test); fi
+            "$uv" sync --locked --python "$api_python" --no-python-downloads --no-install-project \
+              --no-default-groups --extra api "${groups[@]}"
+            python -m pip --python "$UV_PROJECT_ENVIRONMENT" install --no-index \
+              --find-links "$RUNNER_TEMP/dist" "catalogmatch[api]==0.2.0"
+            python -m pip --python "$UV_PROJECT_ENVIRONMENT" check
+            (cd "$RUNNER_TEMP" && "$UV_PROJECT_ENVIRONMENT/bin/python" -I - "$profile" <<'PY'
+          from importlib.util import find_spec
+          from pathlib import Path
+          import secrets, sys
+          from catalogmatch import api
+          assert Path(api.__file__).resolve().is_relative_to(Path(sys.prefix).resolve())
+          if sys.argv[1] == "runtime":
+              assert find_spec("httpx2") is None and find_spec("httpx") is None
+          schema = api.create_app("unused.sqlite", secrets.token_urlsafe(32)).openapi()
+          batch = "/v1/batches/{packet}"
+          assert set(schema["paths"]) == {batch, batch + "/offers/{position}"}
+          PY
+            )
+          done
+          mkdir -p "$RUNNER_TEMP/api-check/tests"
+          cp tests/check_api.py tests/test_operator_contracts.py "$RUNNER_TEMP/api-check/tests/"
+          cd "$RUNNER_TEMP/api-check"
+          "$RUNNER_TEMP/api-test/bin/python" -m unittest tests.check_api -v
 
   browser:
     name: Optional Chromium check on Linux
