@@ -11,6 +11,7 @@ import tempfile
 import unittest
 
 import catalogmatch
+from catalogmatch.batch_store import initialize_store, store_batch
 from catalogmatch.workflow import build_results, prepare_batch
 
 
@@ -28,13 +29,36 @@ class InstalledWheelTests(unittest.TestCase):
             if not path.parts[0].endswith(".dist-info") and path.suffix != ".pyc"
         }
         self.assertEqual(files, {
-            "catalogmatch/__init__.py", "catalogmatch/batch.py", "catalogmatch/csv_input.py",
+            "catalogmatch/__init__.py", "catalogmatch/batch.py", "catalogmatch/batch_store.py",
+            "catalogmatch/csv_input.py",
             "catalogmatch/decision_json.py", "catalogmatch/form.py", "catalogmatch/register.py",
             "catalogmatch/review.py", "catalogmatch/workflow.py",
             "catalogmatch/templates/operator-review.template.html",
             "monitor_batch.py", "operator_decision_import.py", "operator_demo.py", "operator_review.py",
             "deterministic_baseline.py", "title_identifier_baseline.py", "title_review_shortlist.py",
         })
+
+    def test_installed_store_reopens_without_source_or_csv_files(self):
+        offers = (EXAMPLES / "offers.csv").read_bytes()
+        catalog = (EXAMPLES / "catalog.csv").read_bytes()
+        with tempfile.TemporaryDirectory(prefix="catalogmatch restart ") as directory:
+            database = Path(directory) / "store.sqlite"
+            initialize_store(database)
+            key, _ = store_batch(database, offers, catalog)
+            script = """
+import json, sys
+from catalogmatch.batch_store import load_batch
+from catalogmatch.workflow import read_decisions
+database, key = sys.argv[1:]
+packet = load_batch(database, key)
+print(json.dumps([packet, read_decisions(packet, database)]))
+"""
+            child = subprocess.run(
+                [sys.executable, "-I", "-c", script, database, key],
+                cwd=directory, capture_output=True, text=True,
+            )
+            self.assertEqual(child.returncode, 0, child.stderr)
+            self.assertEqual(json.loads(child.stdout), [prepare_batch(offers, catalog), {}])
 
     def test_installed_commands_and_workflow_share_the_register(self):
         with tempfile.TemporaryDirectory(prefix="catalogmatch wheel ") as directory:

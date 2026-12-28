@@ -6,6 +6,11 @@ from pathlib import Path
 import sqlite3
 
 
+CREATE_DECISIONS_TABLE = """CREATE TABLE IF NOT EXISTS operator_decisions (
+    packet TEXT NOT NULL, query_id TEXT NOT NULL, payload TEXT NOT NULL,
+    PRIMARY KEY (packet, query_id))"""
+
+
 class WriteResult(Enum):
     INSERTED = auto()
     UNCHANGED = auto()
@@ -33,9 +38,7 @@ def store_decision(database: str | Path, packet: str, query_id: str, payload: st
         connection.text_factory = _decode_text
         # With Python 3.12's default transaction control, INSERT starts the
         # transaction. Schema initialization can survive a failed first write.
-        connection.execute("""CREATE TABLE IF NOT EXISTS operator_decisions (
-            packet TEXT NOT NULL, query_id TEXT NOT NULL, payload TEXT NOT NULL,
-            PRIMARY KEY (packet, query_id))""")
+        connection.execute(CREATE_DECISIONS_TABLE)
         with connection:
             inserted = connection.execute(
                 "INSERT INTO operator_decisions VALUES (?, ?, ?) "

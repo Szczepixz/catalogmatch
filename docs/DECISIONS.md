@@ -1,6 +1,6 @@
 # Decision register
 
-Updated: 2026-12-19. `Accepted` describes project direction, not permission to install dependencies or spend money. Update a row when evidence changes it; do not silently rewrite history. Add a short dated note for consequential revisions.
+Updated: 2026-12-28. `Accepted` describes project direction. Installing dependencies and spending money require separate authorization. Update a row when evidence changes it and preserve the history. Add a short dated note for consequential revisions.
 
 | ID | Status | Decision | Reason / reopening condition |
 | --- | --- | --- | --- |
@@ -14,7 +14,7 @@ Updated: 2026-12-19. `Accepted` describes project direction, not permission to i
 | D08 | Accepted | CPU-first, local experiment before modular application | No GPU purchase or distributed infrastructure assumed |
 | D09 | Accepted | Short planning -> implementation -> evidence-based review cycles | Different chats use repository files as the handoff; no hidden chat context |
 | D10 | Accepted | Current LLM experiment mandatory; deployment conditional | Model integration must have measured value; a negative result is publishable |
-| D11 | Provisional | FastAPI/Pydantic and PostgreSQL for the application | Confirm when the application phase is ready; not required for initial data audit |
+| D11 | Provisional | FastAPI/Pydantic and PostgreSQL for the application | M2.4A accepts the FastAPI design. D20 selects SQLite locally. Reconsider PostgreSQL for multiple hosts, access isolation or measured write contention. |
 | D12 | Deferred | Queues, Redis, MLflow, pgvector/ANN, fine-tuning, images | Add individually when evidence or acceptance criteria justify them |
 | D13 | Accepted | Version shared technical context; keep optional personal work in ignored `.local/` | Public instructions, plans and commands must remain usable in a fresh clone without local notes |
 | D14 | Accepted | Describe AI assistance honestly and evaluate accepted artifacts | No claim of unaided authorship or human verification based only on model review |
@@ -23,6 +23,7 @@ Updated: 2026-12-19. `Accepted` describes project direction, not permission to i
 | D17 | Accepted | Apply monitor identity policy v1.1 for catalog-variant linkage | Complete model/part evidence can support a positive without every attribute repeated. Manufacturer protection descriptions alone do not define a bundle; explicit additional coverage must be reconciled. Preserve suffixes and explicit variant, bundle and condition uncertainty. See [evaluation contract](EVALUATION.md#monitor-identity-policy-v1) |
 | D18 | Accepted | Use [review by evaluation purpose](EVALUATION.md#review-by-evaluation-purpose) | Development can proceed with reusable evidence and targeted AI-assisted checks. Final quality validation requires independent human reference review. |
 | D19 | Accepted | Continue with monitors against a supplied catalog of sellable variants. Use manufacturer sheets for corroboration and EPA records for certification metadata only. | The [Acer audit](plans/000-feasibility.md#acer-part-audit-and-f4-decision-revision-132) found every part but left seven cases unresolved. Reopen source selection only for a concrete blocker to evaluating a supplied catalog. |
+| D20 | Accepted | Use a separate SQLite store for local monitor batches with both original CSV byte sequences, a processing version and the existing decision schema | [M2.4B](plans/003-fastapi-review-api.md#m24b--recover-a-batch-from-sqlite) must recover without client files or a running process. Keep CLI registers independent. Revisit if the single-owner assumptions change. |
 
 ## Open decisions
 
@@ -36,6 +37,7 @@ Updated: 2026-12-19. `Accepted` describes project direction, not permission to i
 | O07 | Which deployment target and operating budget? | Application stage, not a feasibility prerequisite |
 
 ## Revision notes
+- 2026-12-28 · The owner accepted the M2.4A design and D20 for the local workflow. Authorization covers M2.4B only. O03 and the broader D11 stack remain open.
 - 2026-12-19: D19 closes exploratory source work. D16 remains the basis for reusing ALASKA development evidence. [Stage 001](plans/001-monitor-workflow.md) separates offline policy simulation from operator decisions. Identity rules, splits and release criteria are unchanged.
 - 2026-12-13: Owner approved D18. The Lenovo development comparison can proceed without a reviewer export. Historical evidence retains its original provenance. O02 remains open for detailed conflict resolution and final annotation design. No change to D15, D17, F1-S, operator decisions or paid-call authorization.
 - 2026-11-12: Owner approved D17 v1.1's manufacturer-coverage rule, including missing-term handling and review of conflicting stated terms. A bundle field alone does not establish additional coverage; explicit extensions remain identity-bearing even without a separate SKU. Applied to D035/D065 in plan revision 17 while preserving original reviews and revision 16 history. Approval establishes policy, not human verification of the records or identical warranty entitlements. D15 and final-test requirements are unchanged.

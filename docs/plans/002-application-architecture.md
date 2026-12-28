@@ -14,7 +14,7 @@ Keep the offline commands working from a checkout. [M2.3E](#batch-preparation-an
 
 ## Goal and scope
 
-[Stage 001](001-monitor-workflow.md#m22c-execution-revision-25) owns the evaluated monitor workflow and its historical results. This plan owns reuse, packaging and migration before an HTTP adapter. [M3](001-monitor-workflow.md#m3--decide-whether-to-enable-automatic-matching-blocked-for-release) stays blocked. The owner accepted M2.3A, the migration plan and option B, a modular monolith with a flat application package. The owner accepted B through H, including packaging, local tool installation, the resource move, CI configuration and handoff verification. API design requires separate approval.
+[Stage 001](001-monitor-workflow.md#m22c-execution-revision-25) owns the evaluated monitor workflow and its historical results. This plan owns reuse, packaging and migration before an HTTP adapter. [M3](001-monitor-workflow.md#m3--decide-whether-to-enable-automatic-matching-blocked-for-release) stays blocked. The owner accepted M2.3A, the migration plan and option B, a modular monolith with a flat application package. The owner accepted B through H, including packaging, local tool installation, the resource move, CI configuration and handoff verification. API design was outside that approval.
 
 Preserve the [approved batch contracts](001-monitor-workflow.md#m2-batch-contracts-revision-11), [monitor identity v1.1](../EVALUATION.md#monitor-identity-policy-v1), [review policy](../EVALUATION.md#review-by-evaluation-purpose) and [decisions](../DECISIONS.md) D01, D03, D05–D10, D13–D19. D11 is provisional, D12 deferred and O03 remains open until approval. No automatic decision, new retrieval rule, new quality study, final-test access, model execution, new data rights, paid use, API, database migration or deployment. One writer, one selected slice at a time. Follow the [workflow](../WORKFLOW.md) and [publication rules](../DOCUMENTATION.md).
 
@@ -591,7 +591,7 @@ The main risk is treating the rendered packet as authoritative across a new trus
 
 **Approval points.** The architecture direction, F setup and G packaging and CI changes are approved. Changes to v1 contracts, existing data, replacement rules, matching policy, identity, evaluation, deployment or significant production dependencies require separate scope. No such change is proposed for B–H.
 
-**GO for API design only.** The [readiness checks](#readiness-for-fastapi) establish a reusable trusted-input workflow. The installed wheel and browser fixture passed on Windows and [Linux](#linux-and-github-actions). Stage 002 is complete. Await separate owner approval before starting API design. D11 remains provisional and the broader O03 decision remains open. Future design must address input ownership, durability across restarts, concurrency, error mapping and dependency locking.
+**GO for API design only.** The [readiness checks](#readiness-for-fastapi) establish a reusable trusted-input workflow. The installed wheel and browser fixture passed on Windows and [Linux](#linux-and-github-actions). Stage 002 is complete. The owner subsequently authorized FastAPI design and documentation in [Stage 003](003-fastapi-review-api.md). Implementation requires separate approval. D11 remains provisional and the broader O03 decision remains open.
 
 **Revision 1.** Separated the completed monitor workflow from preparation for the first reusable application package.
 
