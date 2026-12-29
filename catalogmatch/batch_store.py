@@ -7,7 +7,8 @@ from typing import Any
 
 from .batch import assemble_packet
 from .csv_input import read_table
-from .register import CREATE_DECISIONS_TABLE, WriteResult
+from .register import CREATE_DECISIONS_TABLE, WriteResult, insert_or_compare
+from .workflow import prepare_decision
 
 
 PROCESSING_VERSION = "monitor-review-1"
@@ -122,8 +123,7 @@ def store_batch(database: str | Path, offers_bytes: bytes, catalog_bytes: bytes)
         return packet, WriteResult.UNCHANGED
 
 
-def load_batch(database: str | Path, packet: str) -> dict[str, Any]:
-    """Rebuild a read-only packet from verified originals. Read decisions separately."""
+def _verified_batch(database: str | Path, packet: str) -> tuple[dict[str, Any], tuple[bytes, bytes]]:
     with closing(_connect(database, write=False)) as db:
         _check_store(db)
         offers, catalog = _read_pair(db, packet)
@@ -133,4 +133,26 @@ def load_batch(database: str | Path, packet: str) -> dict[str, Any]:
         raise InvalidStoredBatch("Invalid stored CSV inputs") from None
     if rebuilt["version"] != packet:
         raise InvalidStoredBatch("Stored inputs do not match the packet")
+    return rebuilt, (offers, catalog)
+
+
+def load_batch(database: str | Path, packet: str) -> dict[str, Any]:
+    """Rebuild a read-only packet from verified originals. Read decisions separately."""
+    rebuilt, _ = _verified_batch(database, packet)
     return rebuilt
+
+
+def record_batch_decision(database: str | Path, packet: str, source: str) -> WriteResult:
+    """Validate against the originals, then verify ownership again under the write lock."""
+    rebuilt, originals = _verified_batch(database, packet)
+    query, payload = prepare_decision(rebuilt, source)
+    with closing(_connect(database, write=True)) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        _check_store(db)
+        try:
+            current = _read_pair(db, packet)
+        except BatchNotFound:
+            raise InvalidStoredBatch("Batch disappeared during submission") from None
+        if current != originals:
+            raise InvalidStoredBatch("Stored inputs changed during submission")
+        return insert_or_compare(db, packet, query, payload)

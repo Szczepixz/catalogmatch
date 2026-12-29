@@ -1,8 +1,12 @@
 """Strict JSON for operator submissions, embedded packets and stored decisions."""
 
+from itertools import chain
 import json
 import math
 from typing import Any, Never
+
+
+_MAX_NESTING = 1000  # Count open arrays and objects, including the root.
 
 
 class InvalidJSON(ValueError):
@@ -30,17 +34,21 @@ def _finite_float(token: str) -> float:
     return value
 
 
-def _check_unicode(value: object) -> None:
-    """JSON decoding can leave lone surrogates in both keys and values."""
-    if isinstance(value, str):
-        value.encode("utf-8")
-    elif isinstance(value, list):
-        for item in value:
-            _check_unicode(item)
-    elif isinstance(value, dict):
-        for key, item in value.items():
-            key.encode("utf-8")
-            _check_unicode(item)
+def _check_unicode_and_nesting(value: object) -> None:
+    """Check decoded keys and values independently of JSON escapes and caller stack depth."""
+    stack = [iter((value,))]
+    while stack:
+        try:
+            item = next(stack[-1])
+        except StopIteration:
+            stack.pop()
+            continue
+        if isinstance(item, str):
+            item.encode("utf-8")
+        elif isinstance(item, (list, dict)):
+            if len(stack) > _MAX_NESTING:
+                raise InvalidJSON("Invalid JSON input")
+            stack.append(iter(item) if isinstance(item, list) else chain(item, item.values()))
 
 
 def parse_json(payload: str | bytes) -> Any:
@@ -48,9 +56,7 @@ def parse_json(payload: str | bytes) -> Any:
     try:
         value = json.loads(payload, object_pairs_hook=_unique_keys, parse_constant=_invalid_constant,
                            parse_float=_finite_float)
-        # Skip a second walk of the full ASCII form packet when no surrogate is possible.
-        if not isinstance(payload, str) or not payload.isascii() or "\\ud" in payload or "\\uD" in payload:
-            _check_unicode(value)
+        _check_unicode_and_nesting(value)
         return value
     except InvalidJSON:
         raise

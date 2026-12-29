@@ -1,5 +1,6 @@
 """Prepare a monitor batch, record decisions and return revalidated results."""
 
+import json
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -12,9 +13,18 @@ if TYPE_CHECKING:
     from .batch import BatchResults
 
 __all__ = [
-    "DecisionConflict", "InvalidStoredDecision", "WriteResult",
-    "build_results", "prepare_batch", "read_decisions", "record_decision",
+    "DecisionConflict", "InvalidDecision", "InvalidStoredDecision", "NoDecisions", "WriteResult",
+    "build_results", "prepare_batch", "prepare_decision", "read_decisions", "record_decision",
+    "serialize_results",
 ]
+
+
+class InvalidDecision(ValueError):
+    """A decoded submission fails v1 validation."""
+
+
+class NoDecisions(ValueError):
+    """The register has no results to export for this batch."""
 
 
 def prepare_batch(offers_bytes: bytes, catalog_bytes: bytes) -> dict[str, Any]:
@@ -27,16 +37,24 @@ def prepare_batch(offers_bytes: bytes, catalog_bytes: bytes) -> dict[str, Any]:
     return assemble_packet(offers, catalog)
 
 
+def prepare_decision(packet: dict[str, Any], source: str | bytes) -> tuple[str, str]:
+    """Return the offer key and canonical text before taking a write lock."""
+    decision = parse_json(source)
+    try:
+        validate(decision, packet)
+    except ValueError as error:
+        raise InvalidDecision(str(error)) from None
+    return decision["query"], serialize_decision(decision)
+
+
 def record_decision(packet: dict[str, Any], decision_bytes: bytes, database: str | Path) -> WriteResult:
     """Validate once against the read-only packet before opening the register.
 
     Identical retries return UNCHANGED. A different payload raises DecisionConflict.
     The caller controls the packet's provenance. Its version alone cannot establish trust.
     """
-    decision = parse_json(decision_bytes)
-    validate(decision, packet)
-    payload = serialize_decision(decision)
-    return store_decision(database, packet["version"], decision["query"], payload)
+    query, payload = prepare_decision(packet, decision_bytes)
+    return store_decision(database, packet["version"], query, payload)
 
 
 def read_decisions(packet: dict[str, Any], database: str | Path) -> dict[str, dict[str, Any]]:
@@ -62,5 +80,10 @@ def build_results(packet: dict[str, Any], database: str | Path) -> "BatchResults
 
     decisions = read_decisions(packet, database)
     if not decisions:
-        raise ValueError("No imported decisions for these CSV files")
+        raise NoDecisions("No imported decisions for these CSV files")
     return project_results(packet, decisions)
+
+
+def serialize_results(results: "BatchResults") -> bytes:
+    """Preserve the v1 export's UTF-8 bytes and final LF across transports."""
+    return (json.dumps(results, ensure_ascii=False, indent=2, allow_nan=False) + "\n").encode("utf-8")

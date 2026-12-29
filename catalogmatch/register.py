@@ -32,30 +32,42 @@ def _decode_text(raw: bytes) -> str:
         raise InvalidStoredDecision("Invalid text in the decision register") from None
 
 
+def _stored_text(value: object) -> str:
+    # SQLite can store a BLOB even in a column with TEXT affinity.
+    if not isinstance(value, str):
+        raise InvalidStoredDecision("Expected text in the decision register")
+    return value
+
+
+def insert_or_compare(db: sqlite3.Connection, packet: str, query_id: str, payload: str) -> WriteResult:
+    """Run inside the caller's write transaction. Never replace a decision."""
+    db.text_factory = _decode_text
+    inserted = db.execute(
+        "INSERT INTO operator_decisions VALUES (?, ?, ?) "
+        "ON CONFLICT(packet, query_id) DO NOTHING",
+        (packet, query_id, payload),
+    )
+    if inserted.rowcount:
+        return WriteResult.INSERTED
+    previous = db.execute(
+        "SELECT payload FROM operator_decisions WHERE packet=? AND query_id=?",
+        (packet, query_id),
+    ).fetchone()
+    if previous is None:
+        raise sqlite3.DatabaseError("Decision was not stored")
+    if _stored_text(previous[0]) != payload:
+        raise DecisionConflict("A different decision already exists for this query")
+    return WriteResult.UNCHANGED
+
+
 def store_decision(database: str | Path, packet: str, query_id: str, payload: str) -> WriteResult:
-    """Insert once or compare the exact text under the same write transaction."""
+    """Create a standalone CLI register on first use."""
     with closing(sqlite3.connect(database)) as connection:
-        connection.text_factory = _decode_text
         # With Python 3.12's default transaction control, INSERT starts the
         # transaction. Schema initialization can survive a failed first write.
         connection.execute(CREATE_DECISIONS_TABLE)
         with connection:
-            inserted = connection.execute(
-                "INSERT INTO operator_decisions VALUES (?, ?, ?) "
-                "ON CONFLICT(packet, query_id) DO NOTHING",
-                (packet, query_id, payload),
-            )
-            if inserted.rowcount:
-                return WriteResult.INSERTED
-            previous = connection.execute(
-                "SELECT payload FROM operator_decisions WHERE packet=? AND query_id=?",
-                (packet, query_id),
-            ).fetchone()
-            if previous is None:
-                raise sqlite3.DatabaseError("Decision was not stored")
-            if previous[0] != payload:
-                raise DecisionConflict("A different decision already exists for this query")
-            return WriteResult.UNCHANGED
+            return insert_or_compare(connection, packet, query_id, payload)
 
 
 def read_rows(database: str | Path, packet: str) -> list[tuple[str, str]]:
@@ -63,6 +75,7 @@ def read_rows(database: str | Path, packet: str) -> list[tuple[str, str]]:
     uri = Path(database).resolve().as_uri() + "?mode=ro"
     with closing(sqlite3.connect(uri, uri=True)) as connection:
         connection.text_factory = _decode_text
-        return connection.execute(
+        rows = connection.execute(
             "SELECT query_id, payload FROM operator_decisions WHERE packet = ?", (packet,)
-        ).fetchall()
+        )
+        return [(_stored_text(query), _stored_text(payload)) for query, payload in rows]

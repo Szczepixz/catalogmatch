@@ -1,13 +1,12 @@
 """Prepare an offline monitor review form or export registered decisions."""
 
 import argparse
-import json
 from pathlib import Path
 import sqlite3
 
 from catalogmatch.batch import assemble_packet
 from catalogmatch.csv_input import PRODUCT_FIELDS, Table, read_table
-from catalogmatch.workflow import build_results
+from catalogmatch.workflow import build_results, serialize_results
 from operator_review import render_form
 
 __all__ = ["PRODUCT_FIELDS", "build_packet", "build_results"]
@@ -45,11 +44,9 @@ def main():
     try:
         packet = build_packet(args.offers, args.catalog)
         if args.command == "prepare":
-            content = render_form(packet)
+            data = render_form(packet).encode("utf-8")
         else:
-            results = build_results(packet, args.database)
-            content = json.dumps(results, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
-        data = content.encode("utf-8")
+            data = serialize_results(build_results(packet, args.database))
     except sqlite3.Error:
         parser.exit(1, "Export failed: Cannot access decision register\n")
     except (ValueError, OSError) as error:

@@ -15,9 +15,9 @@ from unittest.mock import patch
 from catalogmatch.batch import project_results
 from catalogmatch.batch_store import (
     BatchLimitExceeded, BatchNotFound, IncompatibleBatch, InvalidBatchStore, InvalidStoredBatch,
-    initialize_store, load_batch, store_batch,
+    initialize_store, load_batch, record_batch_decision, store_batch,
 )
-from catalogmatch.review import comparison
+from catalogmatch.review import comparison, validate
 from catalogmatch.workflow import (
     InvalidStoredDecision, WriteResult, build_results, prepare_batch, read_decisions, record_decision,
 )
@@ -253,6 +253,46 @@ print(json.dumps([packet, build_results(packet, database)]))
         for read in (read_decisions, build_results):
             with self.assertRaises(InvalidStoredDecision):
                 read(packet, self.database)
+
+    def test_service_write_cannot_recreate_store_lost_after_validation(self):
+        store_batch(self.database, OFFERS, CATALOG)
+
+        def lose_store(decision, packet):
+            validate(decision, packet)
+            self.database.rename(self.root / "original.sqlite")
+
+        with patch("catalogmatch.workflow.validate", lose_store), self.assertRaises(sqlite3.OperationalError):
+            record_batch_decision(self.database, PACKET, LEGACY)
+        self.assertFalse(self.database.exists())
+
+    def test_service_rechecks_store_and_originals_under_write_lock(self):
+        for index, (damage, error) in enumerate((
+            ("PRAGMA application_id=0", InvalidBatchStore),
+            ("DROP TABLE batches", InvalidBatchStore),
+            ("DROP TABLE operator_decisions", InvalidBatchStore),
+            ("DELETE FROM batches", InvalidStoredBatch),
+            ("UPDATE batches SET processing_version='new'", IncompatibleBatch),
+            ("UPDATE batches SET offers_csv=x'00'", InvalidStoredBatch),
+            ("UPDATE batches SET catalog_csv=x'01'", InvalidStoredBatch),
+        )):
+            path = self.root / f"case-{index}.sqlite"
+            initialize_store(path)
+            store_batch(path, OFFERS, CATALOG)
+
+            def change_store(decision, packet):
+                validate(decision, packet)
+                with closing(sqlite3.connect(path, timeout=0)) as db, db:
+                    db.execute("BEGIN EXCLUSIVE")
+                    db.execute(damage)
+
+            with self.subTest(damage=damage), patch("catalogmatch.workflow.validate", change_store):
+                with self.assertRaises(error):
+                    record_batch_decision(path, PACKET, CURRENT)
+                if damage == "DROP TABLE operator_decisions":
+                    with self.assertRaises(sqlite3.OperationalError):
+                        rows(path)
+                else:
+                    self.assertEqual(rows(path), [])
 
     def test_two_simultaneous_uploads_create_one_batch(self):
         ready = Barrier(2, timeout=10)

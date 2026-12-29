@@ -9,7 +9,7 @@ import sys
 import tempfile
 import unittest
 
-from catalogmatch.decision_json import parse_json, serialize_decision
+from catalogmatch.decision_json import InvalidJSON, parse_json, serialize_decision
 from operator_demo import render_demo
 
 
@@ -44,6 +44,17 @@ class DecisionJsonTests(unittest.TestCase):
         for value in ("\ud800", float("inf"), float("nan")):
             with self.subTest(value=ascii(value)), self.assertRaises(ValueError):
                 serialize_decision({"extra": [value]})
+
+    def test_nesting_counts_arrays_and_objects_independently_of_unicode_spelling(self):
+        for leaf in ('"z"', '"ż"', r'"\u017c"'):
+            nested = '{"x":[' * 500 + leaf + ']}' * 500
+            for source in (nested, nested.encode()):
+                with self.subTest(leaf=leaf, source_type=type(source)):
+                    canonical = serialize_decision(parse_json(source))
+                    self.assertEqual(serialize_decision(parse_json(canonical)), canonical)
+            for extra in ("[" + nested + "]", '{"x":' + nested + "}"):
+                with self.subTest(leaf=leaf, container=extra[0]), self.assertRaises(InvalidJSON):
+                    parse_json(extra)
 
 
 class ImportErrorTests(unittest.TestCase):

@@ -117,6 +117,25 @@ class WorkflowTests(unittest.TestCase):
         self.record(LEGACY.replace("1.25", r'"\ud83d\udda5"'))
         self.assertEqual(rows(self.database), [(PACKET, "20", LEGACY.replace("1.25", '"🖥"'))])
 
+    def test_blob_is_never_a_stored_decision_even_when_valid_json(self):
+        self.record(CURRENT)
+        self.record(LEGACY)
+        for encoding in ("utf-8", "utf-16", "utf-32"):
+            blob = LEGACY.encode(encoding)
+            with closing(sqlite3.connect(self.database)) as db, db:
+                db.execute("UPDATE operator_decisions SET payload=? WHERE query_id='20'", (blob,))
+            for read in (read_decisions, build_results):
+                with self.subTest(encoding=encoding, read=read), self.assertRaises(InvalidStoredDecision):
+                    read(self.packet, self.database)
+            with self.subTest(encoding=encoding, retry=True), self.assertRaises(InvalidStoredDecision):
+                self.record(LEGACY)
+            self.assertEqual(rows(self.database), [(PACKET, "003", CURRENT), (PACKET, "20", blob)])
+
+    def test_file_decoding_still_accepts_utf16_and_utf32(self):
+        for encoding, outcome in (("utf-16", WriteResult.INSERTED), ("utf-32", WriteResult.UNCHANGED)):
+            self.assertEqual(record_decision(self.packet, LEGACY.encode(encoding), self.database), outcome)
+        self.assertEqual(rows(self.database), [(PACKET, "20", LEGACY)])
+
     def test_stored_data_errors_are_distinct_from_input_and_access_failures(self):
         with self.assertRaises(sqlite3.OperationalError):
             record_decision(self.packet, LEGACY.encode(), self.root / "missing" / "db")
