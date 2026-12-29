@@ -4,14 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "catalogmatch"
-version = "0.2.0"
+version = "0.3.0"
 description = "Offline monitor variant review and decision import"
 requires-python = ">=3.12,<3.13"
 dependencies = []
 classifiers = ["Private :: Do Not Upload"]
 
 [project.optional-dependencies]
-api = ["fastapi>=0.169.1,<0.170", "pydantic>=2.14.4,<2.15"]
+api = ["fastapi>=0.169.1,<0.170", "pydantic>=2.14.4,<2.15", "python-multipart==0.0.37"]
 
 [dependency-groups]
 dev = ["ruff==0.17.0"]

@@ -21,6 +21,10 @@ PRODUCT_FIELDS = {
 QUOTED_CELL = re.compile(r'(?:^|,)"(?:[^"]|"")*"')
 
 
+class InvalidCSV(ValueError):
+    """The supplied bytes violate the monitor CSV contract."""
+
+
 def _records(payload: bytes, role: str) -> Iterator[list[str]]:
     # Defer reporting undecodable bytes until we know the logical CSV record.
     text = payload.decode("utf-8-sig", errors="surrogateescape")
@@ -33,19 +37,19 @@ def _records(payload: bytes, role: str) -> Iterator[list[str]]:
         try:
             row = next(reader, None)
         except csv.Error as error:
-            raise ValueError(f"{location}: {error}") from None
+            raise InvalidCSV(f"{location}: {error}") from None
         if row is None:
             return
         raw = text[start:stream.tell()]
         if re.search(r"[\udc80-\udcff]", raw):
-            raise ValueError(f"{location}: invalid UTF-8")
+            raise InvalidCSV(f"{location}: invalid UTF-8")
         if "\0" in raw:
-            raise ValueError(f"{location}: NUL character")
+            raise InvalidCSV(f"{location}: NUL character")
         if raw.endswith("\r"):
-            raise ValueError(f"{location}: expected LF or CRLF")
+            raise InvalidCSV(f"{location}: expected LF or CRLF")
         # csv.reader accepts literal quotes in unquoted cells even in strict mode.
         if '"' in QUOTED_CELL.sub("", raw):
-            raise ValueError(f"{location}: quote in unquoted field")
+            raise InvalidCSV(f"{location}: quote in unquoted field")
         yield row
         number += 1
 
@@ -58,21 +62,21 @@ def read_table(payload: bytes, role: str, id_field: str) -> Table:
     rows = _records(payload, role)
     header = [id_field, *PRODUCT_FIELDS]
     if next(rows, None) != header:
-        raise ValueError(f"{role} record 1: expected header {','.join(header)}")
+        raise InvalidCSV(f"{role} record 1: expected header {','.join(header)}")
 
     products = {}
     for number, row in enumerate(rows, start=2):
         location = f"{role} record {number}"
         if len(row) != len(header):
-            raise ValueError(f"{location}: expected {len(header)} fields, got {len(row)}")
+            raise InvalidCSV(f"{location}: expected {len(header)} fields, got {len(row)}")
         key, *values = row
         if not key or key != key.strip() or re.search(r"[\x00-\x1f\x7f-\x9f]", key):
-            raise ValueError(f"{location}: invalid {id_field}")
+            raise InvalidCSV(f"{location}: invalid {id_field}")
         if key in products:
-            raise ValueError(f"{location}: duplicate {id_field}")
+            raise InvalidCSV(f"{location}: duplicate {id_field}")
         if not any(value.strip() for value in values):
-            raise ValueError(f"{location}: missing product evidence")
+            raise InvalidCSV(f"{location}: missing product evidence")
         products[key] = dict(zip(PRODUCT_FIELDS.values(), values, strict=True))
     if not products:
-        raise ValueError(f"{role} record 2: expected at least one product")
+        raise InvalidCSV(f"{role} record 2: expected at least one product")
     return products, digest

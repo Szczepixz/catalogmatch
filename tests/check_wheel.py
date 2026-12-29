@@ -24,11 +24,12 @@ class InstalledWheelTests(unittest.TestCase):
         site = Path(sysconfig.get_path("purelib")).resolve()
         self.assertEqual(Path(catalogmatch.__file__).resolve(), site / "catalogmatch" / "__init__.py")
         package = distribution("catalogmatch")
-        self.assertEqual(package.version, "0.2.0")
+        self.assertEqual(package.version, "0.3.0")
         self.assertEqual(package.metadata.get_all("Provides-Extra"), ["api"])
         self.assertCountEqual(package.requires, [
             'fastapi<0.170,>=0.169.1; extra == "api"',
             'pydantic<2.15,>=2.14.4; extra == "api"',
+            'python-multipart==0.0.37; extra == "api"',
         ])
         for module in ("fastapi", "pydantic", "starlette", "httpx", "httpx2", "uvicorn", "python_multipart"):
             self.assertIsNone(find_spec(module), module)
@@ -41,7 +42,7 @@ class InstalledWheelTests(unittest.TestCase):
             "catalogmatch/batch_store.py",
             "catalogmatch/csv_input.py",
             "catalogmatch/decision_json.py", "catalogmatch/form.py", "catalogmatch/register.py",
-            "catalogmatch/review.py", "catalogmatch/workflow.py",
+            "catalogmatch/review.py", "catalogmatch/upload.py", "catalogmatch/workflow.py",
             "catalogmatch/templates/operator-review.template.html",
             "monitor_batch.py", "operator_decision_import.py", "operator_demo.py", "operator_review.py",
             "deterministic_baseline.py", "title_identifier_baseline.py", "title_review_shortlist.py",

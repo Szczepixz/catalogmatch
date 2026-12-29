@@ -1,4 +1,4 @@
-"""Optional in-process HTTP adapter for batch progress and offer inspection."""
+"""Optional in-process HTTP adapter for the monitor review workflow."""
 
 import logging
 from pathlib import Path
@@ -13,13 +13,20 @@ from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
-from .batch import project_results
+from .batch import BatchResults, project_results
 from .batch_store import (
-    PROCESSING_VERSION, BatchNotFound, IncompatibleBatch, InvalidBatchStore, InvalidStoredBatch,
-    load_batch,
+    PROCESSING_VERSION, BatchLimitExceeded, BatchNotFound, IncompatibleBatch, InvalidBatchStore,
+    InvalidStoredBatch, load_batch, record_batch_decision, store_batch,
 )
+from .csv_input import InvalidCSV
+from .decision_json import InvalidJSON
+from .register import WriteResult
 from .review import attribute
-from .workflow import InvalidStoredDecision, read_decisions
+from .upload import InvalidMultipart, read_decision, read_upload
+from .workflow import (
+    DecisionConflict, InvalidDecision, InvalidStoredDecision, NoDecisions, build_results,
+    read_decisions, serialize_results,
+)
 
 
 _LOG = logging.getLogger(__name__)
@@ -29,6 +36,15 @@ _TOKEN = r"[A-Za-z0-9._~+/-]+=*"
 
 class Output(BaseModel, strict=True, extra="forbid"):
     """Reject unexpected fields and type coercion in successful responses."""
+
+
+class BatchReceipt(Output):
+    packet: str = Field(pattern=_PACKET)
+    processing_version: Literal["monitor-review-1"]
+
+
+class DecisionReceipt(Output):
+    outcome: Literal["inserted", "unchanged"]
 
 
 class OfferProgress(Output):
@@ -121,6 +137,44 @@ def _handler(status: int, code: str):
     return handle
 
 
+def _responses(model, *statuses):
+    responses = {}
+    for status in (200, 400, 401, 409, 500, 503, *statuses):
+        headers = {"Cache-Control": {"schema": {"type": "string", "const": "no-store"}}}
+        if model is BatchReceipt and status in (200, 201):
+            headers["Location"] = {"description": "Relative batch progress URL", "schema": {"type": "string"}}
+        elif status == 401:
+            headers["WWW-Authenticate"] = {"schema": {"type": "string", "const": "Bearer"}}
+        responses[status] = {"model": model if status in (200, 201) else ErrorResponse, "headers": headers}
+    return responses
+
+
+def _decision_body():
+    # Documentation only. A framework body model would discard duplicate members.
+    strings = {"type": "array", "items": {"type": "string"}}
+    schema = {
+        "type": "object",
+        "required": ["format", "packet", "query", "catalog_ids", "action", "references",
+                     "inspected", "reason", "evidence"],
+        "properties": {
+            "format": {"const": "catalogmatch-decision-v1"},
+            "packet": {"type": "string", "pattern": _PACKET},
+            "query": {"type": "string"},
+            "catalog_ids": {"type": "object", "additionalProperties": {"type": "string"}},
+            "action": {"enum": ["match", "unresolved"]},
+            "references": {**strings, "uniqueItems": True},
+            "inspected": {"type": "string"},
+            "reason": {"type": "string", "pattern": r"\S"},
+            "evidence": {"type": "object", "additionalProperties": {
+                "type": "object", "required": ["left", "right"],
+                "properties": {"left": strings, "right": strings, "match": {"type": "boolean"}},
+            }},
+            "comparisons": {"type": "object", "description": "Optional v1 pair snapshots."},
+        },
+    }
+    return {"required": True, "content": {"application/json": {"schema": schema}}}
+
+
 async def _database_error(request: Request, exc: sqlite3.Error) -> JSONResponse:
     # Extended SQLite results retain the primary error in the low byte.
     primary = getattr(exc, "sqlite_errorcode", 0) & 0xFF
@@ -148,6 +202,14 @@ def create_app(database: str | Path, token: str) -> FastAPI:
             401: _handler(401, "unauthorized"),
             404: _handler(404, "not_found"),
             405: _handler(405, "method_not_allowed"),
+            415: _handler(415, "unsupported_media_type"),
+            InvalidMultipart: _handler(400, "invalid_multipart"),
+            InvalidJSON: _handler(400, "invalid_json"),
+            InvalidDecision: _handler(422, "invalid_decision"),
+            DecisionConflict: _handler(409, "decision_conflict"),
+            NoDecisions: _handler(409, "no_decisions"),
+            BatchLimitExceeded: _handler(413, "limit_exceeded"),
+            InvalidCSV: _handler(422, "invalid_csv"),
             RequestValidationError: _handler(400, "invalid_parameters"),
             BatchNotFound: _handler(404, "not_found"),
             IncompatibleBatch: _handler(409, "incompatible_batch"),
@@ -159,7 +221,7 @@ def create_app(database: str | Path, token: str) -> FastAPI:
         },
     )
 
-    async def check_request(
+    async def authenticate(
         request: Request,
         credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(HTTPBearer(auto_error=False))],
     ) -> None:
@@ -171,13 +233,53 @@ def create_app(database: str | Path, token: str) -> FastAPI:
             or not secrets.compare_digest(credentials.credentials.encode("ascii"), expected)
         ):
             raise HTTPException(401)
+
+    async def check_request(request: Request, _: Annotated[None, Depends(authenticate)]) -> None:
         async for chunk in request.stream():
             if chunk:
                 raise HTTPException(400)
 
-    errors = {status: {"model": ErrorResponse} for status in (400, 401, 404, 409, "4XX", 500, 503)}
+    async def upload(request: Request, _: Annotated[None, Depends(authenticate)]) -> tuple[bytes, bytes]:
+        return await read_upload(request)
 
-    @app.get("/v1/batches/{packet}", dependencies=[Depends(check_request)], responses=errors)
+    async def decision(request: Request, _: Annotated[None, Depends(authenticate)]) -> str:
+        return await read_decision(request)
+
+    @app.post(
+        "/v1/batches", status_code=201, responses=_responses(BatchReceipt, 201, 413, 415, 422),
+        openapi_extra={"requestBody": {
+            "required": True,
+            "content": {"multipart/form-data": {"schema": {
+                "type": "object", "additionalProperties": False,
+                "required": ["offers", "catalog"],
+                "properties": {
+                    role: {"type": "string", "format": "binary"} for role in ("offers", "catalog")
+                },
+            }}},
+        }},
+    )
+    def admit_batch(files: Annotated[tuple[bytes, bytes], Depends(upload)], response: Response) -> BatchReceipt:
+        """Send offers and catalog once each, in either order, with nonempty filenames.
+
+        Send unencoded CSVs up to 64 KiB each, 100 offers and 200 references.
+        The 144 KiB body limit includes multipart framing. The first commit returns
+        201. Retry with identical file bytes for 200 and the same progress URL.
+        """
+        try:
+            packet, result = store_batch(store, *files)
+        except BatchNotFound:
+            # A conflicting insert must have an existing row in the same transaction.
+            raise InvalidStoredBatch from None
+        receipt = BatchReceipt(packet=packet, processing_version=PROCESSING_VERSION)
+        response.status_code = {WriteResult.INSERTED: 201, WriteResult.UNCHANGED: 200}[result]
+        response.headers["Location"] = f"/v1/batches/{receipt.packet}"
+        response.headers["Cache-Control"] = "no-store"
+        return receipt
+
+    @app.get(
+        "/v1/batches/{packet}", dependencies=[Depends(check_request)],
+        responses=_responses(BatchProgress, 404, "4XX"),
+    )
     def progress(packet: Annotated[str, PathParam(pattern=_PACKET)], response: Response) -> BatchProgress:
         rebuilt = load_batch(store, packet)
         decisions = read_decisions(rebuilt, store)
@@ -193,7 +295,8 @@ def create_app(database: str | Path, token: str) -> FastAPI:
         )
 
     @app.get(
-        "/v1/batches/{packet}/offers/{position}", dependencies=[Depends(check_request)], responses=errors,
+        "/v1/batches/{packet}/offers/{position}", dependencies=[Depends(check_request)],
+        responses=_responses(OfferInspection, 404, "4XX"),
     )
     def inspect_offer(
         packet: Annotated[str, PathParam(pattern=_PACKET)],
@@ -224,6 +327,38 @@ def create_app(database: str | Path, token: str) -> FastAPI:
                 offer=_comparison_side(case["offer"]),
                 references={alias: _comparison_side(record) for alias, record in catalog.items()},
             ),
+        )
+
+    @app.post(
+        "/v1/batches/{packet}/decisions", responses=_responses(DecisionReceipt, 404, 413, 415, 422),
+        openapi_extra={"requestBody": _decision_body()},
+    )
+    def submit_decision(
+        packet: Annotated[str, PathParam(pattern=_PACKET)],
+        source: Annotated[str, Depends(decision)],
+        response: Response,
+    ) -> DecisionReceipt:
+        """Submit one final decision in UTF-8 without BOM or content encoding, up to 524288 bytes.
+
+        Nest at most 1000 objects and arrays, counting the decision itself.
+        Include the full alias map and cite populated fields on both sides for each
+        selection or the inspected unresolved pair. Retry the same decision after
+        a lost response. A different valid decision for this offer conflicts.
+        """
+        result = record_batch_decision(store, packet, source)
+        response.headers["Cache-Control"] = "no-store"
+        outcome = {WriteResult.INSERTED: "inserted", WriteResult.UNCHANGED: "unchanged"}[result]
+        return DecisionReceipt(outcome=outcome)
+
+    @app.get(
+        "/v1/batches/{packet}/export", dependencies=[Depends(check_request)],
+        responses=_responses(BatchResults, 404, "4XX"),
+    )
+    def export_results(packet: Annotated[str, PathParam(pattern=_PACKET)]) -> Response:
+        """Export all rows in CSV order, including pending offers. Zero decisions gives 409."""
+        results = build_results(load_batch(store, packet), store)
+        return Response(
+            serialize_results(results), media_type="application/json", headers={"Cache-Control": "no-store"},
         )
 
     return app

@@ -53,26 +53,32 @@ jobs:
             "$uv" sync --locked --python "$api_python" --no-python-downloads --no-install-project \
               --no-default-groups --extra api "${groups[@]}"
             python -m pip --python "$UV_PROJECT_ENVIRONMENT" install --no-index \
-              --find-links "$RUNNER_TEMP/dist" "catalogmatch[api]==0.2.0"
+              --find-links "$RUNNER_TEMP/dist" "catalogmatch[api]==0.3.0"
             python -m pip --python "$UV_PROJECT_ENVIRONMENT" check
             (cd "$RUNNER_TEMP" && "$UV_PROJECT_ENVIRONMENT/bin/python" -I - "$profile" <<'PY'
           from importlib.util import find_spec
           from pathlib import Path
+          import python_multipart
           import secrets, sys
           from catalogmatch import api
           assert Path(api.__file__).resolve().is_relative_to(Path(sys.prefix).resolve())
+          assert Path(python_multipart.__file__).resolve().is_relative_to(Path(sys.prefix).resolve())
+          assert python_multipart.__version__ == "0.0.37"
           if sys.argv[1] == "runtime":
               assert find_spec("httpx2") is None and find_spec("httpx") is None
           schema = api.create_app("unused.sqlite", secrets.token_urlsafe(32)).openapi()
           batch = "/v1/batches/{packet}"
-          assert set(schema["paths"]) == {batch, batch + "/offers/{position}"}
+          assert {path: list(item) for path, item in schema["paths"].items()} == {
+              "/v1/batches": ["post"], batch: ["get"], batch + "/offers/{position}": ["get"],
+              batch + "/decisions": ["post"], batch + "/export": ["get"],
+          }
           PY
             )
           done
           mkdir -p "$RUNNER_TEMP/api-check/tests"
-          cp tests/check_api.py tests/test_operator_contracts.py "$RUNNER_TEMP/api-check/tests/"
+          cp tests/check_api.py tests/check_api_decisions.py tests/test_operator_contracts.py "$RUNNER_TEMP/api-check/tests/"
           cd "$RUNNER_TEMP/api-check"
-          "$RUNNER_TEMP/api-test/bin/python" -m unittest tests.check_api -v
+          "$RUNNER_TEMP/api-test/bin/python" -m unittest tests.check_api tests.check_api_decisions -v
 
   browser:
     name: Optional Chromium check on Linux

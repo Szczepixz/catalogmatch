@@ -7,7 +7,7 @@ CatalogMatch helps a catalog operator match supplier offers to exact monitor var
 - **Offline workflow.** Python 3.12 validates CSVs and suggests candidates. An operator reviews each offer in a self-contained HTML/JavaScript form. SQLite stores decisions so the operator can resume a batch and export the results as JSON.
 - **Model evaluation.** A separate [experiment with 136 requests](docs/m11-model-comparison.md) compared local Qwen3.5 models using llama.cpp. When the target was removed, the original prompt led 4B to pick a wrong alternative in **14/17** development cases and 27B in **1/17**.
 
-[Try the demo](#try-the-offline-demo) · [Compare models](#what-happened-when-the-correct-product-was-missing) · [Explore the code](#how-the-prototype-works) · [Run tests](#run-locally) · [Review a CSV batch](#review-a-csv-batch-offline)
+[Try the demo](#try-the-offline-demo) · [Run the API walkthrough](#optional-review-api) · [Compare models](#what-happened-when-the-correct-product-was-missing) · [Explore the code](#how-the-prototype-works) · [Run tests](#run-locally) · [Review a CSV batch](#review-a-csv-batch-offline)
 
 ## Try the offline demo
 
@@ -82,7 +82,7 @@ Offers + catalog (CSV) → Validate → Suggest candidates → Operator review (
 | [Find candidates](title_review_shortlist.py) | Compare complete model codes, preserve suffixes and exclude conflicting identifiers. Explain why a shortlist is empty. |
 | [Review the evidence](catalogmatch/templates/operator-review.template.html) | Compare raw fields, cite evidence from both sides and record a match or an unresolved case. |
 | [Register decisions](catalogmatch/workflow.py) | Check the JSON against the review packet, reject blank citations and prevent conflicting replacements in [SQLite](catalogmatch/register.py). |
-| [Read progress and inspect an offer](catalogmatch/api.py) | The optional in-process API reopens a [batch store](catalogmatch/batch_store.py) to list offer statuses in CSV order or show one offer against the entire catalog. |
+| [Review a batch through FastAPI](catalogmatch/api.py) | Upload two CSVs to a [private SQLite store](catalogmatch/batch_store.py), inspect the full catalog, submit decisions, resume and export the same JSON as the CLI. |
 | [Evaluate models](model_comparison_report.py) | In a separate [simulation](decision_simulation.py), accept the first choice from each valid nonempty list and count errors, abstentions and review volume. |
 
 ## Run locally
@@ -93,7 +93,7 @@ Run commands from the repository root with Python 3.12. The examples below use t
 py -3.12 -m unittest discover -s tests -v
 ```
 
-The tests use synthetic inputs and the standard library. The [GitHub Actions workflow](.github/workflows/ci.yml) runs them from source on Linux before installing the [lint tools](ruff.toml) and checking the base wheel. A final step checks the same wheel with locked API dependencies in isolated runtime and test environments and runs [the API suite](tests/check_api.py) explicitly. Pushes and pull requests use this Python job. A manual run also checks Chromium in a separate job.
+The tests use synthetic inputs and the standard library. The [GitHub Actions workflow](.github/workflows/ci.yml) runs them from source on Linux before installing the [lint tools](ruff.toml) and checking the base wheel. A final step checks the same wheel with locked API dependencies in isolated runtime and test environments and runs the [upload and read](tests/check_api.py) and [decision and export](tests/check_api_decisions.py) suites explicitly. Pushes and pull requests use this Python job. A manual run also checks Chromium in a separate job.
 
 ### Optional Python installation
 
@@ -155,15 +155,22 @@ check=$(mktemp -d)
 
 ### Optional review API
 
-[`create_app(database, token)`](catalogmatch/api.py) exposes two read-only operations in process. Supply a private [batch store](catalogmatch/batch_store.py) and a random bearer token. The token grants access to every batch in that store. The store owns the original CSV bytes and has a different schema from a standalone CLI register. Use synthetic inputs. No network listener, HTTP uploads or decision writes are provided.
+[`create_app(database, token)`](catalogmatch/api.py) exposes five operations in process. Initialize a private [batch store](catalogmatch/batch_store.py) once and supply a random bearer token. The token grants access to every batch in that store, including permission to submit final decisions. Keep the store separate from standalone CLI registers. Use synthetic inputs. There is no network listener. The HTML form still works separately offline.
 
+- `POST /v1/batches` accepts [multipart/form-data](docs/plans/003-fastapi-review-api.md#m24c3-upload-design) with exactly one `offers` file and one `catalog` file in either order. Both need nonempty filenames, which the API discards. Send the original CSV bytes without content encoding. Limits are 64 KiB per CSV, 144 KiB including all multipart framing, 100 offers and 200 references.
 - `GET /v1/batches/{packet}` returns positions, original offer IDs and statuses in CSV order after checking stored decisions.
 - `GET /v1/batches/{packet}/offers/{position}` uses a one-based position from progress. Use `2` for the second row even when its ID is `0002`. The response preserves the ID as `query` and includes the raw offer, full catalog, alias map, suggestions and shortlist context. Inspection reads the verified originals independently of decisions and leaves progress unchanged.
+- `POST /v1/batches/{packet}/decisions` accepts one [v1 decision](docs/plans/003-fastapi-review-api.md#decision-and-result-integrity) as `application/json` in UTF-8 without a BOM or content encoding. The limit is **524,288 bytes inclusive**. The API and CLI accept up to 1,000 nested JSON objects and arrays, counting the decision object itself. Omit optional comparison snapshots if needed before the first submission. The API validates any supplied snapshots against the original CSVs.
+- `GET /v1/batches/{packet}/export` returns the CLI's UTF-8 JSON bytes, including pending offers. Before the first decision it returns `409 no_decisions`.
+
+A successful decision returns `200` with outcome `inserted` or `unchanged`. After a lost response retry the original submission. A different valid decision for the same offer returns `409 decision_conflict`. Refresh progress and check the recorded result. Each offer needs an explicit decision. An unresolved offer remains uncertain.
+
+The first upload returns `201` with `packet`, `processing_version` and a relative progress URL in `Location`. If the upload response is lost, resend both files byte for byte. An existing pair returns `200` with the same receipt and preserves decisions. Even a newline or BOM change starts a separate batch. Keep the complete store private and backed up. Reupload cannot restore lost decisions.
 
 Follow `catalog_order` to display every reference. Compare `comparisons.offer` with `comparisons.references[alias]` for condition and response time. Each attribute identifies its source field and value, or contains two nulls when unavailable. The [inspection format](docs/plans/003-fastapi-review-api.md#m24c2-inspection) shares the offer attributes across references. The offline v1 decision format keeps its original pair snapshots.
 
 <details>
-<summary>Run the locked API checks and read a synthetic batch on Windows</summary>
+<summary>Run the locked API checks and review three synthetic offers on Windows</summary>
 
 Use a fresh PowerShell session in the repository root with pip 26.3.1 in `.venv` as above. The initial setup downloads tools, an isolated CPython 3.12.16 and packages. Keep uv's exact sync in its own environment outside the checkout. The offline commands and historical interpreter stay separate.
 
@@ -179,10 +186,10 @@ $cp = & $uv python find --managed-python 3.12.16 --no-python-downloads
 & $uv lock --check --python $cp --no-python-downloads
 & $uv sync --locked --no-default-groups --extra api --group api-test --python $cp --no-python-downloads
 $src = "$root/source/Scripts/python.exe"
-& $src -m unittest tests.check_api -v
+& $src -m unittest tests.check_api tests.check_api_decisions -v
 ```
 
-The [API checks](tests/check_api.py) run offline after setup. The example prints three pending offers, then `0002 Open box New` for the second offer and reference `R1`. The temporary database is discarded when the example exits.
+The checks and walkthrough run offline after setup. These scripted choices demonstrate persistence and export only. Offer `0002` is open box while `R1` is new. After restarting the app, expect `pending, unresolved, pending`. The final export shows `match, unresolved, unresolved`. The temporary store is discarded on exit.
 
 ```powershell
 @'
@@ -191,25 +198,36 @@ import secrets
 from tempfile import TemporaryDirectory
 from fastapi.testclient import TestClient
 from catalogmatch.api import create_app
-from catalogmatch.batch_store import initialize_store, store_batch
+from catalogmatch.batch_store import initialize_store
+
+def submit(client, position, alias, field, reason, match=False):
+    view = client.get(f"{url}/offers/{position}").raise_for_status().json()
+    print(view["query"], view["offer"][field], view["catalog"][alias][field])
+    decision = {
+        "format": "catalogmatch-decision-v1", "packet": view["packet"], "query": view["query"],
+        "catalog_ids": view["catalog_ids"], "inspected": alias, "reason": reason,
+        "action": "match" if match else "unresolved", "references": [alias] if match else [],
+        "evidence": {alias: {"left": [field], "right": [field]}},
+    }
+    print(client.post(url + "/decisions", json=decision).raise_for_status().json())
 
 samples = Path("examples/synthetic-monitors")
 with TemporaryDirectory() as directory:
     db = Path(directory) / "batch.sqlite"
     initialize_store(db)
-    packet, _ = store_batch(db, (samples / "offers.csv").read_bytes(), (samples / "catalog.csv").read_bytes())
     token = secrets.token_urlsafe(32)
-    with TestClient(create_app(db, token)) as client:
-        url = f"/v1/batches/{packet}"
-        headers = {"Authorization": f"Bearer {token}"}
-        response = client.get(url, headers=headers)
-        response.raise_for_status()
-        print(response.json()["offers"])
-        response = client.get(f"{url}/offers/2", headers=headers)
-        response.raise_for_status()
-        view = response.json()
-        sides = view["comparisons"]
-        print(view["query"], sides["offer"]["condition"]["value"], sides["references"]["R1"]["condition"]["value"])
+    headers = {"Authorization": f"Bearer {token}"}
+    with TestClient(create_app(db, token), headers=headers) as client:
+        files = {k: (k + ".csv", (samples / (k + ".csv")).read_bytes()) for k in ("offers", "catalog")}
+        url = client.post("/v1/batches", files=files).raise_for_status().headers["Location"]
+        print(client.get(url).raise_for_status().json()["offers"])
+        submit(client, 2, "R1", "condition", "Open box differs from new.")
+
+    with TestClient(create_app(db, token), headers=headers) as client:
+        print(client.get(url).raise_for_status().json()["offers"])
+        submit(client, 1, "R1", "model name", "Same LX24, condition and response time.", match=True)
+        submit(client, 3, "R2", "model name", "LX27 differs from LX24-P.")
+        print(client.get(url + "/export").raise_for_status().text)
 '@ | & $src -
 ```
 
